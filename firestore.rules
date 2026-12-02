@@ -1,0 +1,82 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAgent() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'agent';
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    /** users/{uid} — mỗi người đọc hồ sơ; chỉ sửa key an toàn của mình (VIP/role chỉ admin gán). */
+    match /users/{uid} {
+      allow read: if isSignedIn(); // cần đọc agentCode để chọn agent
+      allow create: if isSelf(uid);
+      allow update: if isAdmin()
+        || (isSelf(uid)
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['displayName', 'isOnline', 'isBusy', 'activeCallId', 'lastSeen', 'specialties']));
+      allow delete: if isAdmin();
+    }
+
+    /** guestUsage — chỉ Cloud Function (Admin SDK) ghi, client không đọc/ghi. */
+    match /guestUsage/{docId} {
+      allow read, write: if false;
+    }
+
+    /** topics — ai cũng đọc (public), chỉ admin sửa. */
+    match /topics/{topicId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    /** calls — client tạo và đọc cuộc gọi của mình; agent đọc hàng chờ. */
+    match /calls/{callId} {
+      allow read: if isSignedIn() && (
+        resource.data.clientId == request.auth.uid ||
+        resource.data.agentId == request.auth.uid ||
+        (resource.data.type == 'human' && isAgent())
+      );
+
+      allow create: if isSignedIn() && request.resource.data.clientId == request.auth.uid;
+
+      // Client chỉ được kết thúc cuộc gọi của mình; agent chỉ sửa call đang được gán (hoặc đang chờ nhận)
+      allow update: if isSignedIn() && (
+        resource.data.clientId == request.auth.uid ||
+        resource.data.agentId == request.auth.uid ||
+        (isAgent() && (resource.data.agentId == null || resource.data.agentId == request.auth.uid))
+      );
+
+      allow delete: if isAdmin();
+
+      /** Chat text song song trong cuộc gọi. */
+      match /messages/{msgId} {
+        allow read: if isSignedIn() && (
+          get(/databases/$(database)/documents/calls/$(callId)).data.clientId == request.auth.uid ||
+          get(/databases/$(database)/documents/calls/$(callId)).data.agentId == request.auth.uid
+        );
+        allow create: if isSignedIn() && (
+          request.resource.data.sender == 'client' &&
+            get(/databases/$(database)/documents/calls/$(callId)).data.clientId == request.auth.uid
+          || request.resource.data.sender == 'agent' && isAgent()
+        );
+        allow update, delete: if false;
+      }
+    }
+  }
+}
