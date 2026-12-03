@@ -1,0 +1,23 @@
+{
+  "name": "trochuyen-functions",
+  "description": "Cloud Functions cho app Trò Chuyện (issue AI/Agora tokens, heartbeat)",
+  "main": "src/index.ts",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "serve": "firebase emulators:start --only functions",
+    "deploy": "firebase deploy --only functions",
+    "logs": "firebase functions:log"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.7.0",
+    "firebase-functions": "^6.1.0",
+    "agora-token": "^2.0.7"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.0"
+  },
+  "private": true
+}
