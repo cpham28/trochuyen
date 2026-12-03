@@ -182,14 +182,17 @@ export default function AiCallScreen() {
             {phase === 'connecting' ? '⏳ Đang kết nối với AI...' : formatDuration(aiCall.elapsedSec)}
           </Text>
           {aiCall.error && <Text style={styles.errorText}>{aiCall.error}</Text>}
+          {aiCall.demoMode && (
+            <Text style={styles.demoBadge}>Chế độ demo — chưa cấu hình AI</Text>
+          )}
         </View>
 
-        {/* Transcript thu gọn (2 dòng mới nhất) */}
+        {/* Transcript thu gọn (3 dòng mới nhất) */}
         {aiCall.transcripts.length > 0 && phase === 'connected' && (
           <Pressable style={styles.transcriptPeek} onPress={() => setShowTranscript(true)}>
-            {aiCall.transcripts.slice(-2).map((t: { from: 'ai' | 'client'; text: string }, i: number) => (
-              <Text key={i} style={styles.transcriptPeekText} numberOfLines={1}>
-                {t.from === 'ai' ? 'AI: ' : 'Bạn: '}
+            {aiCall.transcripts.slice(-3).map((t: { from: 'ai' | 'client'; text: string }, i: number) => (
+              <Text key={i} style={styles.transcriptPeekText} numberOfLines={2}>
+                <Text style={styles.transcriptPeekLabel}>{t.from === 'ai' ? 'AI: ' : 'Bạn: '}</Text>
                 {t.text}
               </Text>
             ))}
@@ -274,7 +277,14 @@ export default function AiCallScreen() {
                   ]}
                 >
                   <Text style={styles.transcriptName}>{t.from === 'ai' ? 'AI' : 'Bạn'}</Text>
-                  <Text style={styles.transcriptText}>{t.text}</Text>
+                  <Text
+                    style={[
+                      styles.transcriptText,
+                      t.from === 'client' && styles.transcriptTextClient,
+                    ]}
+                  >
+                    {t.text}
+                  </Text>
                 </View>
               ))}
             </ScrollView>
@@ -374,8 +384,20 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     gap: 2,
   },
-  transcriptPeekText: { color: Colors.textSecondary, fontSize: 12 },
-  transcriptMore: { color: Colors.primary, fontSize: 11, marginTop: 4, fontWeight: '700' },
+  transcriptPeekText: { color: Colors.text, fontSize: 14, lineHeight: 19 },
+  transcriptPeekLabel: { color: Colors.accent, fontWeight: '800' },
+  transcriptMore: { color: Colors.primary, fontSize: 12, marginTop: 6, fontWeight: '700' },
+  demoBadge: {
+    color: Colors.warning,
+    fontSize: 12,
+    marginTop: Spacing.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: Colors.warning + '55',
+    borderRadius: Radius.sm,
+    overflow: 'hidden',
+  },
   controls: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -443,17 +465,23 @@ const styles = StyleSheet.create({
   transcriptRow: { marginBottom: Spacing.md },
   transcriptRowAi: { alignItems: 'flex-start' },
   transcriptRowClient: { alignItems: 'flex-end' },
-  transcriptName: { color: Colors.textMuted, fontSize: 11, marginBottom: 2 },
+  transcriptName: {
+    color: Colors.textSecondary,
+    fontSize: 12,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
   transcriptText: {
     color: Colors.text,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 15,
+    lineHeight: 22,
     backgroundColor: Colors.surfaceLight,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     borderRadius: Radius.md,
-    maxWidth: '85%',
+    maxWidth: '88%',
   },
+  transcriptTextClient: { backgroundColor: Colors.primary + '26' },
   modalClose: {
     marginHorizontal: Spacing.lg,
     backgroundColor: Colors.surfaceLight,

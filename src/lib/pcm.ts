@@ -32,3 +32,46 @@ export function float32ToPcm16Buffer(input: Float32Array): ArrayBuffer {
   }
   return out;
 }
+
+/**
+ * Resample PCM16 little-endian giữa hai sample rate.
+ * - Hạ tần số (48k → 16k): lấy trung bình theo cửa sổ để hạn chế aliasing.
+ * - Tăng tần số: nội suy tuyến tính.
+ *
+ * Gemini Live chỉ nhận input `audio/pcm;rate=16000`, nên mic phải về 16 kHz.
+ */
+export function resamplePcm16(
+  buffer: ArrayBuffer,
+  fromRate: number,
+  toRate: number,
+): ArrayBuffer {
+  if (fromRate === toRate || buffer.byteLength < 4) return buffer;
+  const view = new DataView(buffer);
+  const inCount = Math.floor(buffer.byteLength / 2);
+  const outCount = Math.max(1, Math.round((inCount * toRate) / fromRate));
+  const out = new Float32Array(outCount);
+
+  if (toRate < fromRate) {
+    // Downsample: trung bình các sample nằm trong cửa sổ tương ứng.
+    const step = fromRate / toRate;
+    for (let i = 0; i < outCount; i++) {
+      const start = Math.min(inCount - 1, Math.floor(i * step));
+      const end = Math.min(inCount, Math.max(start + 1, Math.floor((i + 1) * step)));
+      let sum = 0;
+      for (let j = start; j < end; j++) sum += view.getInt16(j * 2, true) / 32768;
+      out[i] = sum / (end - start);
+    }
+  } else {
+    const ratio = toRate / fromRate;
+    for (let i = 0; i < outCount; i++) {
+      const pos = i / ratio;
+      const i0 = Math.min(inCount - 1, Math.floor(pos));
+      const i1 = Math.min(inCount - 1, i0 + 1);
+      const frac = pos - i0;
+      const s0 = view.getInt16(i0 * 2, true) / 32768;
+      const s1 = view.getInt16(i1 * 2, true) / 32768;
+      out[i] = s0 * (1 - frac) + s1 * frac;
+    }
+  }
+  return float32ToPcm16Buffer(out);
+}

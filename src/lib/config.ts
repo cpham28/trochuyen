@@ -3,10 +3,17 @@
  */
 
 /** Model Gemini Live dùng cho cuộc gọi AI (đàm thoại realtime). */
-export const GEMINI_LIVE_MODEL = 'gemini-3.8-live';
+export const GEMINI_LIVE_MODEL = 'gemini-4-live';
 
-/** Giọng nói mặc định của AI (xem danh sách voice trong README). */
-export const DEFAULT_AI_VOICE = 'Aoede';
+/** Giọng nói mặc định của AI (Gemini Live prebuilt voice). */
+export const DEFAULT_AI_VOICE = 'vi-vn-csagent-3';
+
+/** Ngôn ngữ giọng AI. */
+export const AI_LANGUAGE_CODE = 'vi-VN';
+
+/** Chỉ dẫn cách nói chung, ghép sau persona của từng chủ đề. */
+export const AI_SPEAKING_STYLE =
+  'Cách nói: giọng ấm, truyền cảm, nhịp chậm rãi vừa phải, có ngắt nghỉ tự nhiên sau mỗi ý. Luyến láy nhẹ ở cuối câu khi phù hợp, không đọc đều đều, không nói nhanh. Trả lời ngắn gọn 1-3 câu, trò chuyện như người thật.';
 
 /** Giới hạn cuộc gọi AI cho khách chưa đăng nhập (phút). */
 export const GUEST_CALL_LIMIT_MINUTES = 10;
@@ -31,3 +38,15 @@ export const MIC_SAMPLE_RATE = 16000;
 
 /** Sample rate audio AI trả về (Hz) — theo spec Gemini Live. */
 export const AI_AUDIO_SAMPLE_RATE = 24000;
+
+/**
+ * API key Gemini dùng CHO CHẾ ĐỘ DEV khi chưa cấu hình Firebase.
+ * Đặt trong `.env` (đã gitignore): EXPO_PUBLIC_GEMINI_API_KEY=...
+ *
+ * ⚠️ Key nằm trong bundle JS nên chỉ dùng để phát triển trên máy.
+ * Production phải dùng Cloud Function `issueAiToken` (ephemeral token).
+ */
+export const DEV_GEMINI_API_KEY = (process.env.EXPO_PUBLIC_GEMINI_API_KEY ?? '').trim();
+
+/** Cờ báo đã có key dev hay chưa. */
+export const HAS_DEV_GEMINI_KEY = DEV_GEMINI_API_KEY.length > 0;

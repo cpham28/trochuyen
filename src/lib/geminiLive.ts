@@ -21,6 +21,8 @@ export interface GeminiLiveEvents {
   onAudio: (base64: string) => void;
   /** AI đã bị ngắt (user nói đè) — cần ngừng phát audio đang chờ. */
   onInterrupted: () => void;
+  /** AI vừa kết thúc một lượt nói (turnComplete / generationComplete). */
+  onTurnComplete: () => void;
   /** Transcript audio AI đang nói (hiển thị phụ đề). */
   onOutputTranscript: (text: string) => void;
   /** Transcript user đã nói (lưu lịch sử). */
@@ -32,10 +34,14 @@ export interface GeminiLiveEvents {
 }
 
 export interface GeminiLiveOptions {
+  /** Ephemeral token (production) — lấy từ Cloud Function `issueAiToken`. */
   token: string;
+  /** API key trực tiếp — CHỈ dùng ở chế độ dev khi chưa có backend. */
+  apiKey?: string;
   systemInstruction: string;
   voiceName: string;
-  /** Giới hạn thời gian phiên (ms epoch) — token sẽ tự hết hạn. */
+  /** Mã ngôn ngữ cho giọng (vd: vi-VN). */
+  languageCode?: string;
   events: GeminiLiveEvents;
 }
 
@@ -44,9 +50,19 @@ interface SetupMessage {
     model: string;
     generationConfig: {
       responseModalities: string[];
-      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: string } } };
+      speechConfig: {
+        languageCode?: string;
+        voiceConfig: { prebuiltVoiceConfig: { voiceName: string } };
+      };
     };
     systemInstruction: { parts: { text: string }[] };
+    realtimeInputConfig: {
+      automaticActivityDetection: {
+        disabled: boolean;
+        prefixPaddingMs: number;
+        silenceDurationMs: number;
+      };
+    };
     inputAudioTranscription: object;
     outputAudioTranscription: object;
     contextWindowCompression: { slidingWindow: object };
@@ -67,7 +83,12 @@ export class GeminiLiveClient {
 
   /** Mở kết nối tới Gemini Live. */
   connect(): void {
-    const url = `${LIVE_WS_URL}?access_token=${encodeURIComponent(this.opts.token)}`;
+    // Production: ephemeral token qua `access_token`.
+    // Dev (không có backend): dùng thẳng API key qua `key`.
+    const auth = this.opts.apiKey
+      ? `key=${encodeURIComponent(this.opts.apiKey)}`
+      : `access_token=${encodeURIComponent(this.opts.token)}`;
+    const url = `${LIVE_WS_URL}?${auth}`;
     let ws: WebSocket;
     try {
       ws = new WebSocket(url);
@@ -76,6 +97,9 @@ export class GeminiLiveClient {
       return;
     }
     this.ws = ws;
+    // Gemini Live trả JSON trong frame BINARY, không phải text frame.
+    // Phải yêu cầu ArrayBuffer để decode được (mặc định RN trả Blob).
+    ws.binaryType = 'arraybuffer';
     ws.onopen = () => {
       // Gửi setup ngay khi kết nối mở
       // Model phải khớp với liveConnectConstraints đã khóa trong token (kèm prefix models/)
@@ -88,10 +112,19 @@ export class GeminiLiveClient {
           generationConfig: {
             responseModalities: ['AUDIO'],
             speechConfig: {
+              ...(this.opts.languageCode ? { languageCode: this.opts.languageCode } : {}),
               voiceConfig: { prebuiltVoiceConfig: { voiceName: this.opts.voiceName } },
             },
           },
           systemInstruction: { parts: [{ text: this.opts.systemInstruction }] },
+          // VAD hơi "dễ tính" hơn để không cắt lời khi người dùng ngắt nhịp tự nhiên.
+          realtimeInputConfig: {
+            automaticActivityDetection: {
+              disabled: false,
+              prefixPaddingMs: 100,
+              silenceDurationMs: 700,
+            },
+          },
           inputAudioTranscription: {},
           outputAudioTranscription: {},
           contextWindowCompression: { slidingWindow: {} },
@@ -100,8 +133,11 @@ export class GeminiLiveClient {
       ws.send(JSON.stringify(setup));
     };
     ws.onmessage = (ev: WebSocketMessageEvent) => {
+      // Payload có thể là string (một số nền tảng) hoặc ArrayBuffer (Gemini thực tế).
+      const text = decodeWsMessage(ev.data);
+      if (!text) return;
       try {
-        this.handleMessage(typeof ev.data === 'string' ? ev.data : '');
+        this.handleMessage(text);
       } catch {
         // bỏ qua message lỗi parse
       }
@@ -111,7 +147,12 @@ export class GeminiLiveClient {
     };
     ws.onclose = (ev: CloseEvent) => {
       if (!this.closedByUs) {
-        this.opts.events.onClose(ev.reason || 'Kết nối đã đóng');
+        if (ev.code !== 1000) {
+          console.warn('[GeminiLive] đóng bất thường:', ev.code, ev.reason || '(không có lý do)');
+        }
+        this.opts.events.onClose(
+          ev.reason || `Kết nối đã đóng${ev.code ? ` (code ${ev.code})` : ''}`,
+        );
       }
     };
   }
@@ -142,6 +183,7 @@ export class GeminiLiveClient {
       }
     }
     if (sc.interrupted) {
+      if (__DEV__) console.log('[GeminiLive] bị ngắt lời (interrupted)');
       this.opts.events.onInterrupted();
     }
     const outTr = sc.outputTranscription ?? sc.output_transcription;
@@ -152,16 +194,23 @@ export class GeminiLiveClient {
     if (inTr?.text) {
       this.opts.events.onInputTranscript(inTr.text);
     }
+    if (sc.turnComplete || sc.generationComplete) {
+      if (__DEV__) console.log('[GeminiLive] hết lượt (turnComplete/generationComplete)');
+      this.opts.events.onTurnComplete();
+    }
   }
 
-  /** Gửi một chunk mic PCM16 (ArrayBuffer, 16kHz mono). */
-  sendAudioChunk(buffer: ArrayBuffer): void {
+  /**
+   * Gửi một chunk mic PCM16 (ArrayBuffer) kèm sample rate thực tế của thiết bị.
+   * Phải dùng đúng rate native trả về, nếu không Gemini sẽ giải mã sai → giọng méo.
+   */
+  sendAudioChunk(buffer: ArrayBuffer, sampleRate: number = MIC_SAMPLE_RATE): void {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.setupDone) return;
     const payload = {
       realtimeInput: {
         audio: {
           data: pcm16BufferToBase64(buffer),
-          mimeType: `audio/pcm;rate=${MIC_SAMPLE_RATE}`,
+          mimeType: `audio/pcm;rate=${Math.round(sampleRate) || MIC_SAMPLE_RATE}`,
         },
       },
     };
@@ -197,3 +246,44 @@ export function decodeAiAudioChunk(base64: string): Float32Array {
 
 /** Sample rate audio AI trả về. */
 export const aiAudioSampleRate = AI_AUDIO_SAMPLE_RATE;
+
+/**
+ * Chuyển payload WebSocket về string JSON.
+ * Gemini Live gửi frame dạng binary (ArrayBuffer/Blob), không phải text frame.
+ */
+function decodeWsMessage(data: unknown): string {
+  if (typeof data === 'string') return data;
+  if (data instanceof ArrayBuffer) return utf8Decode(new Uint8Array(data));
+  if (ArrayBuffer.isView(data)) {
+    const view = data as ArrayBufferView;
+    return utf8Decode(new Uint8Array(view.buffer, view.byteOffset, view.byteLength));
+  }
+  console.warn('[GeminiLive] Bỏ qua frame không hỗ trợ:', typeof data);
+  return '';
+}
+
+/** Decode UTF-8 thủ công — Hermes không đảm bảo có TextDecoder. */
+function utf8Decode(bytes: Uint8Array): string {
+  let out = '';
+  let i = 0;
+  while (i < bytes.length) {
+    const b0 = bytes[i++];
+    if (b0 < 0x80) {
+      out += String.fromCharCode(b0);
+    } else if (b0 >= 0xc0 && b0 < 0xe0) {
+      const b1 = (bytes[i++] ?? 0) & 0x3f;
+      out += String.fromCharCode(((b0 & 0x1f) << 6) | b1);
+    } else if (b0 >= 0xe0 && b0 < 0xf0) {
+      const b1 = (bytes[i++] ?? 0) & 0x3f;
+      const b2 = (bytes[i++] ?? 0) & 0x3f;
+      out += String.fromCharCode(((b0 & 0x0f) << 12) | (b1 << 6) | b2);
+    } else {
+      const b1 = (bytes[i++] ?? 0) & 0x3f;
+      const b2 = (bytes[i++] ?? 0) & 0x3f;
+      const b3 = (bytes[i++] ?? 0) & 0x3f;
+      const cp = (((b0 & 0x07) << 18) | (b1 << 12) | (b2 << 6) | b3) - 0x10000;
+      out += String.fromCharCode(0xd800 + (cp >> 10), 0xdc00 + (cp & 0x3ff));
+    }
+  }
+  return out;
+}

@@ -31,10 +31,14 @@ yarn-error.*
 *.pem
 
 # local env files
+.env
 .env*.local
 
 # firebase service account key (dùng cho functions/seed.js)
 serviceAccountKey.json
+play-service-account.json
+play-service-account*.json
+*-service-account*.json
 
 # typescript
 *.tsbuildinfo

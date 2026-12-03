@@ -2,10 +2,18 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import { AiAudioPlayer } from '../lib/aiAudioPlayer';
 import { GeminiLiveClient } from '../lib/geminiLive';
+import { startAiAudioSession, stopAiAudioSession } from '../lib/audioSession';
 import { useMicStream } from './useMicStream';
 import { getDeviceId, recordGuestCall, getGuestRemainingCalls } from '../lib/guestSession';
 import { createAiCall, appendTranscript, endCall } from '../lib/callsService';
-import { GEMINI_LIVE_MODEL, DEFAULT_AI_VOICE } from '../lib/config';
+import {
+  GEMINI_LIVE_MODEL,
+  DEFAULT_AI_VOICE,
+  AI_LANGUAGE_CODE,
+  AI_SPEAKING_STYLE,
+  DEV_GEMINI_API_KEY,
+  HAS_DEV_GEMINI_KEY,
+} from '../lib/config';
 import { firebaseReady, functions } from '../lib/firebase';
 import type { Topic, UserProfile } from '../types';
 
@@ -49,11 +57,15 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
   const callIdRef = useRef<string | null>(null);
   const autoRetriedRef = useRef(false);
   const guestRecordedRef = useRef(false);
+  /** Đánh dấu AI vừa kết thúc lượt để transcript kế tiếp mở bong bóng mới. */
+  const aiTurnClosedRef = useRef(false);
   const startRef = useRef<((resume?: boolean) => Promise<void>) | null>(null);
   const phaseRef = useRef<AiCallPhase>('idle');
   const mockTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
-  const demoMode = !firebaseReady;
+  const demoMode = !firebaseReady && !HAS_DEV_GEMINI_KEY;
+  // Dev live: chưa có Firebase nhưng có EXPO_PUBLIC_GEMINI_API_KEY → gọi thẳng Gemini.
+  const devLive = !firebaseReady && HAS_DEV_GEMINI_KEY;
   const guest = !user;
 
   useEffect(() => {
@@ -96,8 +108,8 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
     return () => clearInterval(flusher);
   }, [flushTranscript]);
 
-  const { start: startMic, stop: stopMic } = useMicStream((buffer) => {
-    clientRef.current?.sendAudioChunk(buffer);
+  const { start: startMic, stop: stopMic } = useMicStream((buffer, sampleRate) => {
+    clientRef.current?.sendAudioChunk(buffer, sampleRate);
   });
 
   const clearMockTimers = useCallback(() => {
@@ -114,7 +126,13 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
     playerRef.current = null;
   }, [stopMic, clearMockTimers]);
 
-  useEffect(() => teardown, [teardown]);
+  useEffect(
+    () => () => {
+      teardown();
+      stopAiAudioSession().catch(() => {});
+    },
+    [teardown],
+  );
 
   /** Phiên demo: mô phỏng AI nói để trải nghiệm UI khi chưa có backend. */
   const runMockSession = useCallback(() => {
@@ -143,12 +161,16 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
     const resume = resumeRequested || !!callIdRef.current;
     autoRetriedRef.current = false;
     teardown();
-    if (!resume) setElapsedSec(0);
+    if (!resume) {
+      setElapsedSec(0);
+      aiTurnClosedRef.current = false;
+    }
     setPhase('connecting');
     if (!resume) setTranscripts([]);
 
     // Giới hạn guest (đếm client; server đếm lại khi cấp token) — bỏ qua khi reconnect
-    if (guest && !resume) {
+    // hoặc khi chạy dev-live (chưa có backend để đếm).
+    if (guest && !resume && !devLive) {
       const remaining = await getGuestRemainingCalls();
       if (remaining <= 0) {
         setLimitReached(true);
@@ -158,7 +180,7 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
       }
     }
 
-    // ---- Chế độ demo: chưa cấu hình backend → mô phỏng phiên trò chuyện ----
+    // ---- Chế độ demo: chưa cấu hình backend và cũng không có API key dev ----
     if (demoMode) {
       if (guest && !guestRecordedRef.current) {
         await recordGuestCall();
@@ -168,29 +190,36 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
       return;
     }
 
-    // ---- Xin ephemeral token (server tự kiểm soát giới hạn guest) ----
-    let token: string;
-    try {
-      const deviceId = guest ? await getDeviceId() : undefined;
-      const issueToken = httpsCallable(functions()!, 'issueAiToken');
-      const result = await issueToken({ topicId: topic.id, guest, deviceId });
-      token = (result.data as { token: string }).token;
-    } catch (e) {
-      const code = (e as { code?: string })?.code ?? '';
-      if (code.includes('resource-exhausted')) {
-        setLimitReached(true);
-        setError('Bạn đã dùng hết lượt gọi AI miễn phí hôm nay. Đăng ký để tiếp tục!');
-      } else if (code.includes('permission-denied')) {
-        setError('Không gọi được hệ thống AI. Kiểm tra Cloud Functions đã deploy chưa.');
-      } else {
-        setError('Không lấy được token AI. Thử lại sau.');
+    // Bật audio session dùng chung cho thu mic + phát giọng AI (AEC, loa ngoài).
+    await startAiAudioSession();
+
+    // ---- Token: dev-live dùng API key trực tiếp, production xin ephemeral token ----
+    let token = '';
+    if (devLive) {
+      token = DEV_GEMINI_API_KEY;
+    } else {
+      try {
+        const deviceId = guest ? await getDeviceId() : undefined;
+        const issueToken = httpsCallable(functions()!, 'issueAiToken');
+        const result = await issueToken({ topicId: topic.id, guest, deviceId });
+        token = (result.data as { token: string }).token;
+      } catch (e) {
+        const code = (e as { code?: string })?.code ?? '';
+        if (code.includes('resource-exhausted')) {
+          setLimitReached(true);
+          setError('Bạn đã dùng hết lượt gọi AI miễn phí hôm nay. Đăng ký để tiếp tục!');
+        } else if (code.includes('permission-denied')) {
+          setError('Không gọi được hệ thống AI. Kiểm tra Cloud Functions đã deploy chưa.');
+        } else {
+          setError('Không lấy được token AI. Thử lại sau.');
+        }
+        setPhase('error');
+        return;
       }
-      setPhase('error');
-      return;
     }
 
     // ---- Tạo document cuộc gọi (lưu lịch sử) — chỉ member/VIP; guest không persist (rules); reconnect giữ nguyên callId ----
-    if (!guest && !resume) {
+    if (!guest && !resume && firebaseReady) {
       try {
         const clientId = user?.uid ?? (await getDeviceId());
         const id = await createAiCall({
@@ -206,7 +235,7 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
         // Firestore lỗi vẫn cho phép gọi tiếp
       }
     }
-    if (guest && !guestRecordedRef.current) {
+    if (guest && !guestRecordedRef.current && firebaseReady) {
       await recordGuestCall();
       guestRecordedRef.current = true;
     }
@@ -217,9 +246,11 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
 
     const client = new GeminiLiveClient(
       {
-        token,
-        systemInstruction: topic.aiPersona,
+        token: devLive ? '' : token,
+        apiKey: devLive ? token : undefined,
+        systemInstruction: `${topic.aiPersona}\n\n${AI_SPEAKING_STYLE}`,
         voiceName: topic.aiVoice || DEFAULT_AI_VOICE,
+        languageCode: AI_LANGUAGE_CODE,
         events: {
           onReady: () => {
             setPhase('connected');
@@ -230,12 +261,22 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
             });
           },
           onAudio: (b64) => playerRef.current?.enqueue(b64),
-          onInterrupted: () => playerRef.current?.clear(),
+          onInterrupted: () => {
+            playerRef.current?.clear();
+            aiTurnClosedRef.current = true;
+          },
+          onTurnComplete: () => {
+            aiTurnClosedRef.current = true;
+          },
           onOutputTranscript: (text) => {
             transcriptBufferRef.current.ai += text;
+            // Sau khi AI kết thúc lượt trước, transcript mới phải mở bong bóng mới
+            // thay vì nối vào câu cũ.
+            const startNewBubble = aiTurnClosedRef.current;
+            aiTurnClosedRef.current = false;
             setTranscripts((prev) => {
               const last = prev[prev.length - 1];
-              if (last?.from === 'ai') {
+              if (!startNewBubble && last?.from === 'ai') {
                 return [...prev.slice(0, -1), { from: 'ai', text: last.text + text }];
               }
               return [...prev, { from: 'ai', text }];
@@ -275,7 +316,7 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
     );
     clientRef.current = client;
     client.connect();
-  }, [guest, demoMode, topic, user, runMockSession, startMic, teardown]);
+  }, [guest, demoMode, devLive, topic, user, runMockSession, startMic, teardown]);
 
   useEffect(() => {
     startRef.current = start;
@@ -289,6 +330,7 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
     // Flush transcript còn lại trước khi kết thúc để không mất dữ liệu
     await flushTranscript().catch(() => {});
     teardown();
+    await stopAiAudioSession();
     setPhase('ended');
     if (cid && firebaseReady) {
       try {
@@ -322,6 +364,7 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
     limitReached,
     transcripts,
     demoMode,
+    devLive,
     start,
     hangUp,
     toggleMute,
