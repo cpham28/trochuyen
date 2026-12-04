@@ -87,13 +87,34 @@ export default function LoginScreen() {
 
 /** Chuyển lỗi Firebase Auth sang thông điệp tiếng Việt thân thiện. */
 export function humanizeAuthError(e: unknown): string {
-  const code = (e as { code?: string })?.code ?? '';
-  if (code.includes('invalid-credential') || code.includes('wrong-password'))
+  const rawCode = String((e as { code?: string })?.code ?? '').trim();
+  const code = rawCode.toLowerCase();
+  const msg = String((e as { message?: string })?.message ?? '').toLowerCase();
+  const blob = `${code} ${msg}`;
+
+  if (blob.includes('invalid-credential') || blob.includes('wrong-password') || blob.includes('user-not-found'))
     return 'Email hoặc mật khẩu không đúng.';
-  if (code.includes('user-not-found')) return 'Không tìm thấy tài khoản này.';
-  if (code.includes('too-many-requests')) return 'Bạn thử quá nhiều lần. Thử lại sau.';
-  if (code.includes('network')) return 'Lỗi mạng. Kiểm tra kết nối Internet.';
-  return 'Không đăng nhập được. Thử lại sau.';
+  if (blob.includes('email-already-in-use')) return 'Email này đã được đăng ký. Hãy đăng nhập hoặc dùng email khác.';
+  if (blob.includes('weak-password')) return 'Mật khẩu quá yếu (cần tối thiểu 6 ký tự).';
+  if (blob.includes('invalid-email')) return 'Email không hợp lệ.';
+  if (blob.includes('too-many-requests')) return 'Bạn thử quá nhiều lần. Thử lại sau ít phút.';
+  if (blob.includes('network-request-failed') || blob.includes('network'))
+    return 'Lỗi mạng. Kiểm tra kết nối Internet.';
+  if (blob.includes('operation-not-allowed'))
+    return 'Đăng nhập email/mật khẩu chưa được bật trên Firebase.';
+  if (
+    blob.includes('api-key-not-valid') ||
+    blob.includes('invalid-api-key') ||
+    blob.includes('app-not-authorized')
+  )
+    return 'Cấu hình Firebase không hợp lệ cho app này. Hãy kiểm tra API key và package name.';
+  if (blob.includes('permission-denied'))
+    return 'Không có quyền truy cập dữ liệu. Hãy kiểm tra Firestore rules.';
+  if (blob.includes('internal-error')) return 'Lỗi hệ thống xác thực. Thử lại sau.';
+
+  return __DEV__ && rawCode
+    ? `Không đăng nhập được (${rawCode}).`
+    : 'Không đăng nhập được. Thử lại sau.';
 }
 
 const styles = StyleSheet.create({

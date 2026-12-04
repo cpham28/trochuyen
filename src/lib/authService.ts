@@ -21,6 +21,16 @@ export function getCachedProfile(): UserProfile | null {
   return cachedProfile;
 }
 
+function profileFromAuth(user: User, role: UserRole = 'client'): UserProfile {
+  return {
+    uid: user.uid,
+    displayName: user.displayName || (user.email ? user.email.split('@')[0] : 'Bạn mới'),
+    email: user.email ?? undefined,
+    role,
+    vip: false,
+  };
+}
+
 /** Tạo document users/{uid} nếu chưa có. */
 async function ensureUserDoc(user: User, role: UserRole = 'client'): Promise<UserProfile> {
   const db = firestore();
@@ -42,6 +52,20 @@ async function ensureUserDoc(user: User, role: UserRole = 'client'): Promise<Use
   return snap.data() as UserProfile;
 }
 
+/** Đồng bộ profile Firestore best-effort — không chặn đăng nhập nếu Firestore lỗi. */
+async function syncUserDoc(user: User, role: UserRole = 'client'): Promise<UserProfile> {
+  try {
+    const profile = await ensureUserDoc(user, role);
+    cachedProfile = profile;
+    return profile;
+  } catch (e) {
+    console.warn('[auth] Không đồng bộ được hồ sơ Firestore, dùng profile tạm:', e);
+    const fallback = profileFromAuth(user, role);
+    cachedProfile = fallback;
+    return fallback;
+  }
+}
+
 /** Đăng ký tài khoản mới (mặc định là client). */
 export async function registerAccount(
   email: string,
@@ -52,8 +76,12 @@ export async function registerAccount(
   const a = auth();
   if (!a) throw new Error('Auth chưa sẵn sàng');
   const cred = await createUserWithEmailAndPassword(a, email, password);
-  await updateProfile(cred.user, { displayName });
-  await ensureUserDoc(cred.user, 'client');
+  try {
+    await updateProfile(cred.user, { displayName });
+  } catch (e) {
+    console.warn('[auth] Không cập nhật được displayName:', e);
+  }
+  await syncUserDoc({ ...cred.user, displayName } as User, 'client');
 }
 
 /** Đăng nhập. */
@@ -62,7 +90,7 @@ export async function loginAccount(email: string, password: string): Promise<voi
   const a = auth();
   if (!a) throw new Error('Auth chưa sẵn sàng');
   const cred = await signInWithEmailAndPassword(a, email, password);
-  await ensureUserDoc(cred.user, 'client');
+  await syncUserDoc(cred.user, 'client');
 }
 
 /** Đăng xuất. */
