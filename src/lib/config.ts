@@ -44,9 +44,20 @@ export const AI_AUDIO_SAMPLE_RATE = 24000;
  * Đặt trong `.env` (đã gitignore): EXPO_PUBLIC_GEMINI_API_KEY=...
  *
  * ⚠️ Key nằm trong bundle JS nên chỉ dùng để phát triển trên máy.
- * Production phải dùng Cloud Function `issueAiToken` (ephemeral token).
+ * Production phải dùng backend cấp ephemeral token (Worker `/ai-token`).
  */
 export const DEV_GEMINI_API_KEY = (process.env.EXPO_PUBLIC_GEMINI_API_KEY ?? '').trim();
 
 /** Cờ báo đã có key dev hay chưa. */
 export const HAS_DEV_GEMINI_KEY = DEV_GEMINI_API_KEY.length > 0;
+
+/**
+ * URL backend token (Cloudflare Worker). Đặt trong `.env`:
+ * EXPO_PUBLIC_AI_BACKEND_URL=https://trochuyen-api.<account>.workers.dev
+ *
+ * Worker cấp ephemeral token Gemini + Agora token, giữ bí mật API key.
+ */
+export const AI_BACKEND_URL = (process.env.EXPO_PUBLIC_AI_BACKEND_URL ?? '').trim().replace(/\/+$/, '');
+
+/** Cờ báo đã cấu hình backend token. */
+export const HAS_AI_BACKEND = AI_BACKEND_URL.length > 0;

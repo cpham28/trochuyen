@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createAgoraRtcEngine, type IRtcEngine, type RtcConnection } from 'react-native-agora';
+import { requestAgoraToken } from '@/lib/aiBackend';
+import { HAS_AI_BACKEND } from '@/lib/config';
 
 /**
  * Hook gọi audio realtime giữa client và care agent bằng Agora RTC.
@@ -44,9 +46,13 @@ export function useAgoraCall(params: {
 
   useEffect(() => teardown, [teardown]);
 
-  /** Lấy cấu hình Agora (appId + token) từ Cloud Function. */
+  /** Lấy cấu hình Agora (appId + token) từ backend. */
   const fetchAgoraConfig = useCallback(async (): Promise<{ appId: string; token: string; uid: number } | null> => {
     try {
+      // Backend riêng (Cloudflare Worker) — ưu tiên khi đã cấu hình.
+      if (HAS_AI_BACKEND) {
+        return await requestAgoraToken(channelId);
+      }
       const { httpsCallable } = await import('firebase/functions');
       const { functions, firebaseReady: ready } = await import('@/lib/firebase');
       if (!ready || !functions()) return null;

@@ -10,7 +10,7 @@ const GEMINI_API_KEY = defineSecret('GEMINI_API_KEY');
 const AGORA_APP_ID = defineSecret('AGORA_APP_ID');
 const AGORA_APP_CERTIFICATE = defineSecret('AGORA_APP_CERTIFICATE');
 
-const GEMINI_LIVE_MODEL = 'gemini-3.8-live';
+const GEMINI_LIVE_MODEL = 'gemini-4-live';
 const GUEST_CALL_LIMIT_MINUTES = 10;
 const GUEST_DAILY_CALL_LIMIT = 3;
 const MEMBER_TOKEN_MINUTES = 30;
@@ -79,10 +79,10 @@ export const issueAiToken = onCall(
       uses: 1,
       expireTime,
       newSessionExpireTime,
-      liveConnectConstraints: {
+      bidiGenerateContentSetup: {
         model: `models/${GEMINI_LIVE_MODEL}`,
-        config: {
-          sessionResumption: {},
+        sessionResumption: {},
+        generationConfig: {
           responseModalities: ['AUDIO'],
         },
       },

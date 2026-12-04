@@ -7,12 +7,12 @@
  * Tài khoản miễn phí: https://console.firebase.google.com
  */
 export const firebaseConfig = {
-  apiKey: 'YOUR_API_KEY',
-  authDomain: 'YOUR_PROJECT.firebaseapp.com',
-  projectId: 'YOUR_PROJECT_ID',
-  storageBucket: 'YOUR_PROJECT.appspot.com',
-  messagingSenderId: 'YOUR_SENDER_ID',
-  appId: 'YOUR_APP_ID',
+  apiKey: 'AIzaSyCaqT7duoe8fxI4c7zkstbgURTKV_xHGpo',
+  authDomain: 'talk-4b4b0.firebaseapp.com',
+  projectId: 'talk-4b4b0',
+  storageBucket: 'talk-4b4b0.firebasestorage.app',
+  messagingSenderId: '19272400044',
+  appId: '1:19272400044:android:14fd06b15bf12748d7b309',
   // (Tuỳ chọn) reCAPTCHA v3 site key cho App Check — chỉ dùng cho web.
   // Lấy từ Firebase Console → App Check → Register app (Web).
   appCheckKey: 'YOUR_RECAPTCHA_SITE_KEY',

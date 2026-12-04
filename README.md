@@ -17,20 +17,24 @@ App mobile tâm sự bằng **giọng nói realtime** — chọn chủ đề (Vu
 ```
 ┌─────────────────┐   WebSocket (PCM audio)    ┌──────────────────────┐
 │  App (Expo RN)  │ ◄────────────────────────► │  Gemini Live API      │
-│                 │   ephemeral token (CF)      │  (AI call)            │
+│                 │   ephemeral token (Worker) │  (AI call)            │
 │  expo-audio     │                            └──────────────────────┘
 │  (mic PCM16)    │   Agora RTC SDK             ┌──────────────────────┐
 │  rn-audio-api   │ ◄────────────────────────► │  Agora (human call)   │
-│  (loa AI)       │   token (CF)                └──────────────────────┘
+│  (loa AI)       │   token (Worker)            └──────────────────────┘
 └────────┬────────┘
-         │  Auth / Firestore / Callable Functions
+         │  Auth / Firestore
          ▼
    Firebase (region: asia-southeast1)
-   - users / topics / calls/{id}/messages / guestUsage
-   - issueAiToken, issueAgoraToken, agentHeartbeat, cleanupStaleCalls
+   - users / topics / calls/{id}/messages
+         │
+         │  HTTPS (Firebase ID token)
+         ▼
+   Cloudflare Worker (worker/)
+   - /ai-token · /agora-token · KV đếm lượt guest
 ```
 
-- **Không có API key nào trong app.** Gemini key và Agora certificate nằm trong Cloud Functions secrets; client chỉ nhận ephemeral token.
+- **Không có API key nào trong app.** Gemini key và Agora certificate nằm trong Worker secrets; client chỉ nhận ephemeral token.
 - **Chưa cấu hình Firebase?** App vẫn chạy ở **chế độ demo** (UI đầy đủ, AI mô phỏng hội thoại) — xem bước 1.
 
 ## Yêu cầu
@@ -70,34 +74,35 @@ export const firebaseConfig = {
 
 Chạy lại `npx expo start` — app chuyển sang dùng Firestore (chủ đề load từ `topics`, tự fallback về seed local nếu rỗng).
 
-## 3. Deploy Cloud Functions
+## 3. Deploy backend token (Cloudflare Worker)
+
+Backend cấp ephemeral token Gemini + Agora token chạy trên **Cloudflare Workers**
+(free, không cần thẻ thanh toán). Chi tiết: `worker/README.md`.
 
 ```bash
-cd functions
+cd worker
 npm install
+npx wrangler login
+npx wrangler kv namespace create GUEST_USAGE   # dán id vào wrangler.toml
+npx wrangler secret put GEMINI_API_KEY
+npx wrangler secret put AGORA_APP_ID
+npx wrangler secret put AGORA_APP_CERTIFICATE
+npx wrangler deploy
 ```
 
-Cần [Firebase CLI](https://firebase.google.com/docs/cli) đã login: `npx firebase-tools login`.
+Sau khi có URL worker, thêm vào `.env`:
 
-Thiết lập secrets lần đầu (chỉ cần cái bạn dùng; không dùng Agora thì bỏ qua 2 secret sau):
-
-```bash
-npx firebase-tools functions:secrets:set GEMINI_API_KEY        # AIza... (Google AI Studio)
-npx firebase-tools functions:secrets:set AGORA_APP_ID          # từ Agora Console
-npx firebase-tools functions:secrets:set AGORA_APP_CERTIFICATE # từ Agora Console → Project Info
+```
+EXPO_PUBLIC_AI_BACKEND_URL=https://trochuyen-api.<account>.workers.dev
 ```
 
-Deploy functions (region `asia-southeast1` đã set trong code):
+> `functions/` là bản Cloud Functions cũ, chỉ dùng được khi project bật Blaze.
+> App tự ưu tiên Worker khi có `EXPO_PUBLIC_AI_BACKEND_URL`.
+
+Deploy rules + index (chạy từ thư mục gốc, cần service account key):
 
 ```bash
-npx firebase-tools deploy --only functions
-```
-
-Deploy rules + index (chạy từ thư mục gốc):
-
-```bash
-cd ..
-npx firebase-tools deploy --only firestore:rules,firestore:indexes
+npx firebase-tools deploy --only firestore:rules,firestore:indexes --project talk-4b4b0
 ```
 
 ## 4. Seed chủ đề vào Firestore
@@ -153,22 +158,24 @@ src/
     useAppData.tsx         # context: user (tier), topics, deviceId
   lib/
     geminiLive.ts          # WebSocket Gemini Live (bidi generate content)
+    aiBackend.ts           # gọi Worker: /ai-token, /agora-token (kèm Firebase ID token)
     aiAudioPlayer.ts       # phát PCM AI bằng react-native-audio-api (Web Audio API)
     callsService.ts        # vòng đời call: hàng chờ, nhận call, chat messages
     agentsService.ts       # agent online/busy/offline, setAgentOnline, mã AG-XXXX
     guestSession.ts        # deviceId + đếm lượt guest phía client
     config.ts              # hằng số: giới hạn guest, timeout hàng chờ...
   data/topics.seed.json    # seed chủ đề — dùng chung cho app fallback + seed.js
-functions/                 # Cloud Functions (region asia-southeast1)
+worker/                    # Cloudflare Worker: /ai-token, /agora-token, KV guest quota
+functions/                 # (legacy) Cloud Functions — chỉ dùng khi project có Blaze
 firestore.rules            # security rules 4 cấp
 ```
 
 ## Luồng an toàn quan trọng
 
-- **Token Gemini/Agora** chỉ do Cloud Function cấp; kiểm tra tham gia cuộc gọi trước khi cấp token Agora.
-- **Giới hạn guest** được đếm **phía server** trong `guestUsage` (transaction) — client chỉ đếm thêm để hiện thị sớm. Guest xoá app data sẽ được deviceId mới (giới hạn best-effort phase 1).
+- **Token Gemini/Agora** chỉ do Worker cấp; Worker xác thực Firebase ID token và kiểm tra tham gia cuộc gọi (qua Firestore rules) trước khi cấp token Agora.
+- **Giới hạn guest** được đếm **phía server** trong Cloudflare KV (3 lượt/ngày/thiết bị) — client chỉ đếm thêm để hiện thị sớm. Guest xoá app data sẽ được deviceId mới (giới hạn best-effort phase 1).
 - **VIP/role** chỉ admin đổi được (firestore.rules chặn `hasOnly([...])` key an toàn).
-- `guestUsage` chặn đọc/ghi hoàn toàn từ client — chỉ Admin SDK (Cloud Functions) đụng vào.
+- Worker đọc Firestore bằng chính ID token của user — không dùng quyền admin, nên rules vẫn là hàng rào cuối.
 
 ## Kiểm tra chất lượng
 

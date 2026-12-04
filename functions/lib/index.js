@@ -43,7 +43,7 @@ const scheduler_1 = require("firebase-functions/v2/scheduler");
 const GEMINI_API_KEY = (0, params_1.defineSecret)('GEMINI_API_KEY');
 const AGORA_APP_ID = (0, params_1.defineSecret)('AGORA_APP_ID');
 const AGORA_APP_CERTIFICATE = (0, params_1.defineSecret)('AGORA_APP_CERTIFICATE');
-const GEMINI_LIVE_MODEL = 'gemini-3.8-live';
+const GEMINI_LIVE_MODEL = 'gemini-4-live';
 const GUEST_CALL_LIMIT_MINUTES = 10;
 const GUEST_DAILY_CALL_LIMIT = 3;
 const MEMBER_TOKEN_MINUTES = 30;
@@ -105,10 +105,10 @@ exports.issueAiToken = (0, https_1.onCall)({ secrets: [GEMINI_API_KEY], region: 
         uses: 1,
         expireTime,
         newSessionExpireTime,
-        liveConnectConstraints: {
+        bidiGenerateContentSetup: {
             model: `models/${GEMINI_LIVE_MODEL}`,
-            config: {
-                sessionResumption: {},
+            sessionResumption: {},
+            generationConfig: {
                 responseModalities: ['AUDIO'],
             },
         },

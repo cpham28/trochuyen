@@ -1,7 +1,7 @@
 {
   "name": "trochuyen-functions",
   "description": "Cloud Functions cho app Trò Chuyện (issue AI/Agora tokens, heartbeat)",
-  "main": "src/index.ts",
+  "main": "lib/index.js",
   "engines": {
     "node": "22"
   },

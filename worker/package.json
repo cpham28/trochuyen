@@ -1,0 +1,18 @@
+{
+  "name": "trochuyen-api",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Backend token cho app Trò Chuyện (Gemini Live + Agora RTC) — chạy trên Cloudflare Workers",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --local",
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail"
+  },
+  "dependencies": {
+    "agora-token": "^2.0.7"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

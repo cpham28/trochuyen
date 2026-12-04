@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "trochuyen",
+    "name": "Trò Chuyện",
     "slug": "trochuyen",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -24,6 +24,9 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
+      "blockedPermissions": [
+        "android.permission.CAMERA"
+      ],
       "permissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.MODIFY_AUDIO_SETTINGS",

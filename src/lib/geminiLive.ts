@@ -11,8 +11,14 @@ import { MIC_SAMPLE_RATE, AI_AUDIO_SAMPLE_RATE } from './config';
  * Tài liệu: https://ai.google.dev/api/live
  */
 
-const LIVE_WS_URL =
-  'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
+const LIVE_WS_BASE =
+  'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService';
+
+/** Endpoint cho ephemeral token (`access_token`) — bắt buộc dùng bản Constrained. */
+const LIVE_WS_URL_CONSTRAINED = `${LIVE_WS_BASE}.BidiGenerateContentConstrained`;
+
+/** Endpoint cho API key trực tiếp — CHỈ dùng ở chế độ dev. */
+const LIVE_WS_URL_API_KEY = `${LIVE_WS_BASE}.BidiGenerateContent`;
 
 export interface GeminiLiveEvents {
   /** Kết nối & setup hoàn tất, có thể bắt đầu nói. */
@@ -83,12 +89,11 @@ export class GeminiLiveClient {
 
   /** Mở kết nối tới Gemini Live. */
   connect(): void {
-    // Production: ephemeral token qua `access_token`.
-    // Dev (không có backend): dùng thẳng API key qua `key`.
-    const auth = this.opts.apiKey
-      ? `key=${encodeURIComponent(this.opts.apiKey)}`
-      : `access_token=${encodeURIComponent(this.opts.token)}`;
-    const url = `${LIVE_WS_URL}?${auth}`;
+    // Production: ephemeral token qua `access_token` → endpoint Constrained.
+    // Dev (không có backend): dùng thẳng API key qua `key` → endpoint thường.
+    const url = this.opts.apiKey
+      ? `${LIVE_WS_URL_API_KEY}?key=${encodeURIComponent(this.opts.apiKey)}`
+      : `${LIVE_WS_URL_CONSTRAINED}?access_token=${encodeURIComponent(this.opts.token)}`;
     let ws: WebSocket;
     try {
       ws = new WebSocket(url);
@@ -102,7 +107,7 @@ export class GeminiLiveClient {
     ws.binaryType = 'arraybuffer';
     ws.onopen = () => {
       // Gửi setup ngay khi kết nối mở
-      // Model phải khớp với liveConnectConstraints đã khóa trong token (kèm prefix models/)
+      // Model phải khớp với model đã khóa trong ephemeral token (kèm prefix models/)
       const modelId = this.currentModel.startsWith('models/')
         ? this.currentModel
         : `models/${this.currentModel}`;

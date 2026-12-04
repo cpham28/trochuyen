@@ -36,6 +36,9 @@ yarn-error.*
 
 # firebase service account key (dùng cho functions/seed.js)
 serviceAccountKey.json
+*firebase-adminsdk*.json
+.secrets.local.json
+.dev.vars
 play-service-account.json
 play-service-account*.json
 *-service-account*.json
@@ -48,3 +51,6 @@ example
 # generated native folders
 /ios
 /android
+
+# cloudflare worker
+.wrangler/

@@ -6,6 +6,7 @@ import { startAiAudioSession, stopAiAudioSession } from '../lib/audioSession';
 import { useMicStream } from './useMicStream';
 import { getDeviceId, recordGuestCall, getGuestRemainingCalls } from '../lib/guestSession';
 import { createAiCall, appendTranscript, endCall } from '../lib/callsService';
+import { requestAiToken, AiBackendError } from '../lib/aiBackend';
 import {
   GEMINI_LIVE_MODEL,
   DEFAULT_AI_VOICE,
@@ -13,6 +14,7 @@ import {
   AI_SPEAKING_STYLE,
   DEV_GEMINI_API_KEY,
   HAS_DEV_GEMINI_KEY,
+  HAS_AI_BACKEND,
 } from '../lib/config';
 import { firebaseReady, functions } from '../lib/firebase';
 import type { Topic, UserProfile } from '../types';
@@ -197,6 +199,25 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
     let token = '';
     if (devLive) {
       token = DEV_GEMINI_API_KEY;
+    } else if (HAS_AI_BACKEND) {
+      // Backend riêng (Cloudflare Worker) — không phụ thuộc Cloud Functions.
+      try {
+        const deviceId = guest ? await getDeviceId() : undefined;
+        const result = await requestAiToken({ topicId: topic.id, guest, deviceId });
+        token = result.token;
+      } catch (e) {
+        const code = e instanceof AiBackendError ? e.code : '';
+        if (code === 'resource-exhausted') {
+          setLimitReached(true);
+          setError('Bạn đã dùng hết lượt gọi AI miễn phí hôm nay. Đăng ký để tiếp tục!');
+        } else if (code === 'unauthenticated' || code === 'failed-precondition') {
+          setError('Không gọi được hệ thống AI. Vui lòng thử lại sau.');
+        } else {
+          setError('Không lấy được token AI. Thử lại sau.');
+        }
+        setPhase('error');
+        return;
+      }
     } else {
       try {
         const deviceId = guest ? await getDeviceId() : undefined;
