@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   Animated,
@@ -16,8 +16,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useAppData } from '@/hooks/useAppData';
 import { useAiCall, type AiCallPhase } from '@/hooks/useAiCall';
+import { useVoicePreference } from '@/hooks/useVoicePreference';
 import { Colors, Spacing, Radius, formatDuration } from '@/constants/theme';
 import { GUEST_CALL_LIMIT_MINUTES } from '@/lib/config';
+import { AUTO_VOICE, pickSessionVoice, resolveVoiceProfile } from '@/data/voices';
 import type { Topic } from '@/types';
 
 /** Vòng tròn sóng audio khi AI đang nói. */
@@ -79,22 +81,36 @@ function PulsingRing({ active, color }: { active: boolean; color: string }) {
 /** Màn hình cuộc gọi audio với AI theo chủ đề. */
 export default function AiCallScreen() {
   const { topicId } = useLocalSearchParams<{ topicId: string }>();
-  const { topics, user } = useAppData();
+  const { topics, user, deviceId } = useAppData();
   const router = useRouter();
   const topic = topics.find((t) => t.id === topicId);
-  const aiCall = useAiCall({ topic: topic as Topic, user });
+  const voiceScope = user?.uid ?? deviceId ?? undefined;
+  const { preference: voicePreference, ready: voiceReady } = useVoicePreference(voiceScope);
+  // Chọn giọng một lần cho cả phiên: chờ đọc xong preference rồi mới random.
+  // Ở chế độ tự động, mỗi cuộc gọi có thể mở lời bằng nam hoặc nữ.
+  const voiceProfile = useMemo(
+    () =>
+      voiceReady
+        ? pickSessionVoice(topic, voicePreference)
+        : resolveVoiceProfile(topic, voicePreference),
+    // Chỉ đổi khi chủ đề / lựa chọn / trạng thái đọc thay đổi — không đổi khi
+    // topics refresh hay reconnect trong cùng phiên.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [topic?.id, voicePreference, voiceReady],
+  );
+  const aiCall = useAiCall({ topic: topic as Topic, user, voiceProfile });
   const [showTranscript, setShowTranscript] = useState(false);
   const [showTimeWarning, setShowTimeWarning] = useState(false);
   const warnedRef = useRef(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
 
-  // Tự bắt đầu cuộc gọi khi vào màn hình
+  // Tự bắt đầu cuộc gọi khi vào màn hình (chờ đọc xong lựa chọn giọng)
   useEffect(() => {
-    if (topic && aiCall.phase === 'idle') {
+    if (topic && voiceReady && aiCall.phase === 'idle') {
       aiCall.start();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [topic?.id]);
+  }, [topic?.id, voiceReady]);
 
   // Hết giờ guest: trạng thái suy xuất từ elapsedSec (không setState trong effect)
   const guestLimitSec = GUEST_CALL_LIMIT_MINUTES * 60;
@@ -185,6 +201,10 @@ export default function AiCallScreen() {
           </View>
           <Text style={styles.callState}>
             {phase === 'connecting' ? '⏳ Đang kết nối với AI...' : formatDuration(aiCall.elapsedSec)}
+          </Text>
+          <Text style={styles.voiceLabel}>
+            🎙️ {voiceProfile.gender === 'male' ? 'Nam' : 'Nữ'} · {voiceProfile.pitchLabel}
+            {voicePreference === AUTO_VOICE ? ' · tự động theo chủ đề' : ''}
           </Text>
           {aiCall.error && <Text style={styles.errorText}>{aiCall.error}</Text>}
           {aiCall.demoMode && (
@@ -381,6 +401,7 @@ const styles = StyleSheet.create({
   },
   avatarEmoji: { fontSize: 52 },
   callState: { color: Colors.textSecondary, fontSize: 15, marginTop: Spacing.lg },
+  voiceLabel: { color: Colors.textMuted, fontSize: 12, marginTop: 6 },
   errorText: { color: Colors.danger, marginTop: Spacing.sm, paddingHorizontal: Spacing.lg, textAlign: 'center' },
   transcriptPeek: {
     marginHorizontal: Spacing.md,

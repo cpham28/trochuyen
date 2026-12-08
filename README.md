@@ -116,6 +116,41 @@ node seed.js
 
 (Script ghi đè các chủ đề bằng `merge: true` — chạy lại bất cứ lúc nào để cập nhật.)
 
+## 4b. Giọng AI theo chủ đề
+
+Mỗi chủ đề có một **nhóm voice profile** (nam/nữ · trầm/ấm/cao) lấy từ
+[Gemini Extended Voice Library](https://ai.google.dev/gemini-api/docs/live-api/capabilities#change-voice-and-language),
+lọc riêng `vi-VN`:
+
+| Chủ đề | Giọng mặc định | Voice ID |
+| --- | --- | --- |
+| Vui vẻ | Nữ cao, tươi | `vi-vn-assistant-8` |
+| Buồn | Nữ trầm, dịu | `vi-vn-csagent-6` |
+| Tình yêu | Nữ ấm, thân mật | `vi-vn-assistant-2` |
+| Gia đình | Nam trầm, ấm | `vi-vn-assistant-5` |
+| Tư vấn tình cảm | Nữ ấm, điềm tĩnh | `vi-vn-advisor-3` |
+| Sự nghiệp | Nam trầm, chắc | `vi-vn-advisor-2` |
+| Học tập | Nam trẻ, thân thiện | `vi-vn-tutor-4` |
+| Sức khỏe | Nữ ấm, nhẹ nhàng | `vi-vn-assistant-2` |
+
+- Danh sách profile + mapping: `src/data/voices.ts`; seed: `src/data/topics.seed.json` (`voiceProfileId`).
+- Ở chế độ **tự động**, mỗi phiên gọi chọn ngẫu nhiên một giọng trong
+  `VOICE_POOL_BY_TOPIC` (có cả nam lẫn nữ, tránh lặp lại giọng vừa dùng);
+  giọng mặc định trong bảng trên là fallback.
+- Người dùng có thể chọn tay ở thẻ **Giọng AI** ngoài trang chủ; lựa chọn lưu AsyncStorage
+  theo `uid`/`deviceId` (`src/lib/voicePreference.ts`). Chọn tay thì giữ cố định, không random.
+- Lời chào mở đầu được chọn ngẫu nhiên trong bộ câu của từng chủ đề
+  (`src/data/greetings.ts`), tránh lặp liền kề; giọng đọc là giọng đã chọn cho phiên đó.
+- Làm mới catalog giọng khi Gemini đổi tên:
+
+```bash
+node scripts/list-voices.mjs                    # xem nhanh
+node scripts/list-voices.mjs --json > scripts/voices.vi-VN.json
+```
+
+Sau khi sửa `src/data/voices.ts` hoặc seed, chạy lại `functions/seed.js` để đồng bộ Firestore.
+
+
 ## 5. Tạo Agent / VIP / Admin (bằng tay, phase 1)
 
 1. Trong app: đăng ký tài khoản email/password bình thường.

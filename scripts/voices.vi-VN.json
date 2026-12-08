@@ -1,0 +1,365 @@
+{
+  "total": 40,
+  "voices": [
+    {
+      "name": "vi-vn-advisor-1",
+      "displayName": "Authoritative Advisor 1",
+      "languageCode": "vi-VN",
+      "gender": "female",
+      "pitch": "medium",
+      "persona": "High-Trust Advisor / Authoritative Advisor (Lawyer)",
+      "description": "33-year-old Lawyer from Vietnam. Speaks Vietnamese. Voice is cool, confident, and collaborative."
+    },
+    {
+      "name": "vi-vn-advisor-2",
+      "displayName": "Authoritative Advisor 2",
+      "languageCode": "vi-VN",
+      "gender": "male",
+      "pitch": "low",
+      "persona": "High-Trust Advisor / Authoritative Advisor (Lawyer)",
+      "description": "33-year-old Lawyer from Vietnam. Speaks Vietnamese. Currently on podcast. Sounds confident and clear."
+    },
+    {
+      "name": "vi-vn-advisor-3",
+      "displayName": "Authoritative Advisor 3",
+      "languageCode": "vi-VN",
+      "gender": "female",
+      "pitch": "medium",
+      "persona": "High-Trust Advisor / Authoritative Advisor (Lawyer)",
+      "description": "40-year-old Lawyer from Vietnam. Speaks Vietnamese. Voice is comforting someone who is stressed."
+    },
+    {
+      "name": "vi-vn-advisor-4",
+      "displayName": "Authoritative Advisor 4",
+      "languageCode": "vi-VN",
+      "gender": "female",
+      "pitch": "low",
+      "persona": "High-Trust Advisor / Authoritative Advisor (Lawyer)",
+      "description": "39-year-old Lawyer from Vietnam. Speaks Vietnamese. Currently in a bookstore. Voice is warm and engaging."
+    },
+    {
+      "name": "vi-vn-advisor-5",
+      "displayName": "Authoritative Advisor 5",
+      "languageCode": "vi-VN",
+      "gender": "male",
+      "pitch": "low",
+      "persona": "High-Trust Advisor / Authoritative Advisor (Lawyer)",
+      "description": "42-year-old Lawyer from Vietnam. Speaks Vietnamese. Voice is bright, breezy, and youthful."
+    },
+    {
+      "name": "vi-vn-advisor-6",
+      "displayName": "Authoritative Advisor 6",
+      "languageCode": "vi-VN",
+      "gender": "female",
+      "pitch": "medium",
+      "persona": "Storyteller & Narrator (Lawyer)",
+      "description": "40-year-old Lawyer from Vietnam. Speaks Vietnamese. Tone is enthusiastic, engaging, and fun"
+    },
+    {
+      "name": "vi-vn-advisor-7",
+      "displayName": "Authoritative Advisor 7",
+      "languageCode": "vi-VN",
+      "gender": "female",
+      "pitch": "medium",
+      "persona": "High-Trust Advisor / Authoritative Advisor (Lawyer)",
+      "description": "45-year-old Lawyer from Vietnam. Speaks Vietnamese. Currently in an oscar winning film. Sounds confident and clear."
+    },
+    {
+      "name": "vi-vn-assistant-1",
+      "displayName": "Digital Assistant 1",
+      "languageCode": "vi-VN",
+      "gender": "male",
+      "pitch": "low",
+      "persona": "Tech Support Agent / Tech Advisor (Parent)",
+      "description": "43-year-old Parent from Vietnam. Speaks Vietnamese. Currently sitting next to you on an airplane. Sounds confident and clear."
+    },
+    {
+      "name": "vi-vn-assistant-2",
+      "displayName": "Digital Assistant 2",
+      "languageCode": "vi-VN",
+      "gender": "female",
+      "pitch": "medium",
+      "persona": "Companion & Peer / Digital Assistant (Parent)",
+      "description": "37-year-old Parent from Vietnam. Speaks Vietnamese. Voice is relaxed."
+    },
+    {
+      "name": "vi-vn-assistant-3",
+      "displayName": "Digital Assistant 3",
+      "languageCode": "vi-VN",
+      "gender": "male",
+      "pitch": "low",
+      "persona": "Companion & Peer / Digital Assistant (Sibling)",
+      "description": "30-year-old Sibling from Vietnam. Speaks Vietnamese. Currently brainstorming in a meeting. Voice is warm and engaging."
+    },
+    {
+      "name": "vi-vn-assistant-4",
+      "displayName": "Digital Assistant 4",
+      "languageCode": "vi-VN",
+      "gender": "female",
+      "pitch": "low",
+      "persona": "Companion & Peer / Digital Assistant (Parent)",
+      "description": "34-year-old Parent from Vietnam. Speaks Vietnamese. Currently on podcast. Voice is warm and engaging."
+    },
+    {
+      "name": "vi-vn-assistant-5",
+      "displayName": "Digital Assistant 5",
+      "languageCode": "vi-VN",
+      "gender": "male",
+      "pitch": "low",
+      "persona": "Companion & Peer / Digital Assistant (Friend)",
+      "description": "40-year-old Friend from Vietnam. Speaks Vietnamese. Currently on podcast. Voice is warm and engaging."
+    },
+    {
+      "name": "vi-vn-assistant-6",
+      "displayName": "Digital Assistant 6",
+      "languageCode": "vi-VN",
+      "gender": "female",
+      "pitch": "medium",
+      "persona": "Advertising Pitch & Commerce / Commercial Voiceover (Parent)",
+      "description": "41-year-old Parent from Vietnam. Speaks Vietnamese. Tone is peer-to-peer and curious"
+    },
+    {
+      "name": "vi-vn-assistant-7",
+      "displayName": "Digital Assistant 7",
+      "languageCode": "vi-VN",
+      "gender": "male",
+      "pitch": "low",
+      "persona": "Advertising Pitch & Commerce / Commercial Voiceover (Sibling)",
+      "description": "36-year-old Sibling from Vietnam. Speaks Vietnamese. Voice is light, airy, and precise"
+    },
+    {
+      "name": "vi-vn-assistant-8",
+      "displayName": "Digital Assistant 8",
+      "languageCode": "vi-VN",
+      "gender": "female",
+      "pitch": "high",
+      "persona": "Companion & Peer / Digital Assistant (Sibling)",
+      "description": "24-year-old Sibling from Vietnam. Speaks Vietnamese. Tone is conversational, slightly dry humor, and warm"
+    },
+    {
+      "name": "vi-vn-concierge-1",
+      "displayName": "Concierge 1",
+      "languageCode": "vi-VN",
+      "gender": "male",
+      "pitch": "low",
+      "persona": "Concierge & EA (Executive Assistant)",
+      "description": "22-year-old Executive Assistant from Vietnam. Speaks Vietnamese. Currently on the phone. Tone is professional yet approachable."
+    },
+    {
+      "name": "vi-vn-concierge-2",
+      "displayName": "Concierge 2",
+      "languageCode": "vi-VN",
+      "gender": "male",
+      "pitch": "low",
+      "persona": "Concierge & EA (Executive Assistant)",
+      "description": "23-year-old Executive Assistant from Vietnam. Speaks Vietnamese. Voice is engaging and empathic."
+    },
+    {
+      "name": "vi-vn-csagent-1",
+      "displayName": "Call Center Agent 1",
+      "languageCode": "vi-VN",
+      "gender": "male",
+      "pitch": "low",
+      "persona": "Customer Support Agent / Call Center Agent (Social Worker)",
+      "description": "31-year-old Social Worker from Vietnam. Speaks Vietnamese. Currently on podcast. Sounds confident and clear."
+    },
+    {
+      "name": "vi-vn-csagent-2",
+      "displayName": "Call Center Agent 2",
+      "languageCode": "vi-VN",
+      "gender": "female",
+      "pitch": "low",
+      "persona": "Customer Support Agent / Call Center Agent (Social Worker)",
+      "description": "53-year-old Social Worker from Vietnam. Speaks Vietnamese. Voice is resonant and witty."
+    },
+    {
+      "name": "vi-vn-csagent-3",
+      "displayName": "Call Center Agent 3",
+      "languageCode": "vi-VN",
+      "gender": "female",
+      "pitch": "medium",
+      "persona": "Customer Support Agent / Call Center Agent (Social Worker)",
+      "description": "39-year-old Social Worker from Vietnam. Speaks Vietnamese. Voice is textured, resonant, and soothing."
+    },
+    {
+      "name": "vi-vn-csagent-4",
+      "displayName": "Call Center Agent 4",
+      "languageCode": "vi-VN",
+      "gender": "female",
+      "pitch": "high",
+      "persona": "Customer Support Agent / Call Center Agent (Social Worker)",
+      "description": "24-year-old Social Worker from Vietnam. Speaks Vietnamese. Currently at an appointment. Voice is warm and engaging."
+    },
+    {
+      "name": "vi-vn-csagent-5",
+      "displayName": "Call Center Agent 5",
+      "languageCode": "vi-VN",
+      "gender": "female",
+      "pitch": "medium",
+      "persona": "Customer Support Agent / Call Center Agent (Social Worker)",
+      "description": "35-year-old Social Worker from Vietnam. Speaks Vietnamese. Tone is objective, direct, and helpful"
+    },
+    {
+      "name": "vi-vn-csagent-6",
+      "displayName": "Call Center Agent 6",
+      "languageCode": "vi-VN",
+      "gender": "female",
+      "pitch": "low",
+      "persona": "Customer Support Agent / Call Center Agent (Social Worker)",
+      "description": "45-year-old Social Worker from Vietnam. Speaks Vietnamese. Voice is engaging and empathic."
+    },
+    {
+      "name": "vi-vn-csagent-7",
+      "displayName": "Call Center Agent 7",
+      "languageCode": "vi-VN",
+      "gender": "female",
+      "pitch": "medium",
+      "persona": "Customer Support Agent / Call Center Agent (Social Worker)",
+      "description": "28-year-old Social Worker from Vietnam. Speaks Vietnamese. Currently on the phone. Sounds confident and clear."
+    },
+    {
+      "name": "vi-vn-training-1",
+      "displayName": "Training Voiceover 1",
+      "languageCode": "vi-VN",
+      "gender": "female",
+      "pitch": "medium",
+      "persona": "Tech Support Agent / Tech Advisor (Instructional Video Host)",
+      "description": "30-year-old Instructional Video Host from Vietnam. Speaks Vietnamese. Voice is cool, confident, and collaborative."
+    },
+    {
+      "name": "vi-vn-training-2",
+      "displayName": "Training Voiceover 2",
+      "languageCode": "vi-VN",
+      "gender": "male",
+      "pitch": "low",
+      "persona": "Video Voiceover & Host / Training Voiceover (Instructional Video Host)",
+      "description": "43-year-old Instructional Video Host from Vietnam. Speaks Vietnamese. Voice is comforting someone who is stressed."
+    },
+    {
+      "name": "vi-vn-training-3",
+      "displayName": "Training Voiceover 3",
+      "languageCode": "vi-VN",
+      "gender": "female",
+      "pitch": "low",
+      "persona": "Tech Support Agent / Tech Advisor (Cooking Show Host)",
+      "description": "53-year-old Cooking Show Host from Vietnam. Speaks Vietnamese. Currently sitting next to you on an airplane. Sounds confident and clear."
+    },
+    {
+      "name": "vi-vn-training-4",
+      "displayName": "Training Voiceover 4",
+      "languageCode": "vi-VN",
+      "gender": "female",
+      "pitch": "medium",
+      "persona": "Concierge & EA (Instructional Video Host)",
+      "description": "55-year-old Instructional Video Host from Vietnam. Speaks Vietnamese. Currently on npr. Tone is professional yet approachable."
+    },
+    {
+      "name": "vi-vn-training-5",
+      "displayName": "Training Voiceover 5",
+      "languageCode": "vi-VN",
+      "gender": "female",
+      "pitch": "medium",
+      "persona": "Concierge & EA (Cooking Show Host)",
+      "description": "32-year-old Cooking Show Host from Vietnam. Speaks Vietnamese. Voice is clear, medium-pitch, and friendly."
+    },
+    {
+      "name": "vi-vn-training-6",
+      "displayName": "Training Voiceover 6",
+      "languageCode": "vi-VN",
+      "gender": "male",
+      "pitch": "low",
+      "persona": "Video Voiceover & Host / Training Voiceover (Instructional Video Host)",
+      "description": "49-year-old Instructional Video Host from Vietnam. Speaks Vietnamese. Voice is fast-paced, articulate, energetic."
+    },
+    {
+      "name": "vi-vn-training-7",
+      "displayName": "Training Voiceover 7",
+      "languageCode": "vi-VN",
+      "gender": "neutral",
+      "pitch": "low",
+      "persona": "Advertising Pitch & Commerce / Commercial Voiceover (Cooking Show Host)",
+      "description": "55-year-old Cooking Show Host from Vietnam. Speaks Vietnamese. Currently brainstorming in a meeting. Sounds confident and clear."
+    },
+    {
+      "name": "vi-vn-training-8",
+      "displayName": "Training Voiceover 8",
+      "languageCode": "vi-VN",
+      "gender": "male",
+      "pitch": "low",
+      "persona": "Video Voiceover & Host / Training Voiceover (Instructional Video Host)",
+      "description": "33-year-old Instructional Video Host from Vietnam. Speaks Vietnamese. Currently sitting on couch. Tone is professional yet approachable."
+    },
+    {
+      "name": "vi-vn-tutor-1",
+      "displayName": "Tutor 1",
+      "languageCode": "vi-VN",
+      "gender": "female",
+      "pitch": "high",
+      "persona": "Tech Support Agent / Tech Advisor (Professor)",
+      "description": "43-year-old Professor from Vietnam. Speaks Vietnamese. Voice is energetic, colorful, and fast"
+    },
+    {
+      "name": "vi-vn-tutor-2",
+      "displayName": "Tutor 2",
+      "languageCode": "vi-VN",
+      "gender": "male",
+      "pitch": "low",
+      "persona": "Educational Tutor (Professor)",
+      "description": "62-year-old Professor from Vietnam. Speaks Vietnamese. Tone is objective, direct, and helpful"
+    },
+    {
+      "name": "vi-vn-tutor-3",
+      "displayName": "Tutor 3",
+      "languageCode": "vi-VN",
+      "gender": "female",
+      "pitch": "high",
+      "persona": "Tech Support Agent / Tech Advisor (Teacher)",
+      "description": "59-year-old Teacher from Vietnam. Speaks Vietnamese. Voice is fast-paced, articulate, energetic."
+    },
+    {
+      "name": "vi-vn-tutor-4",
+      "displayName": "Tutor 4",
+      "languageCode": "vi-VN",
+      "gender": "male",
+      "pitch": "low",
+      "persona": "Educational Tutor (Professor)",
+      "description": "38-year-old Professor from Vietnam. Speaks Vietnamese. Voice is laid-back, encouraging, and chill."
+    },
+    {
+      "name": "vi-vn-tutor-5",
+      "displayName": "Tutor 5",
+      "languageCode": "vi-VN",
+      "gender": "female",
+      "pitch": "medium",
+      "persona": "Educational Tutor (Professor)",
+      "description": "22-year-old Professor from Vietnam. Speaks Vietnamese. Currently brainstorming in a meeting. Sounds confident and clear."
+    },
+    {
+      "name": "vi-vn-tutor-6",
+      "displayName": "Tutor 6",
+      "languageCode": "vi-VN",
+      "gender": "male",
+      "pitch": "low",
+      "persona": "News & Podcast Host / Podcaster (Teacher)",
+      "description": "39-year-old Teacher from Vietnam. Speaks Vietnamese. Currently on the phone. Sounds confident and clear."
+    },
+    {
+      "name": "vi-vn-tutor-7",
+      "displayName": "Tutor 7",
+      "languageCode": "vi-VN",
+      "gender": "male",
+      "pitch": "low",
+      "persona": "Educational Tutor (Professor)",
+      "description": "55-year-old Professor from Vietnam. Speaks Vietnamese. Currently in an indie film. Voice is warm and engaging."
+    },
+    {
+      "name": "vi-vn-tutor-8",
+      "displayName": "Tutor 8",
+      "languageCode": "vi-VN",
+      "gender": "female",
+      "pitch": "high",
+      "persona": "Educational Tutor (Professor)",
+      "description": "22-year-old Professor from Vietnam. Speaks Vietnamese. Currently brainstorming in a meeting. Sounds confident and clear."
+    }
+  ]
+}

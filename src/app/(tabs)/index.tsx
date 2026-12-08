@@ -16,6 +16,9 @@ import { Colors, Spacing, Radius } from '@/constants/theme';
 import { loadTopics } from '@/lib/topicsService';
 import { CallModeCards, type CallMode } from '@/components/CallModeCards';
 import { GroupCallPanel } from '@/components/GroupCallPanel';
+import { VoicePicker } from '@/components/VoicePicker';
+import { useVoicePreference } from '@/hooks/useVoicePreference';
+import { AUTO_VOICE, getVoiceProfile } from '@/data/voices';
 import type { Topic } from '@/types';
 
 /** Fade nhẹ khi đổi giữa Call Cá nhân và Call Nhóm. */
@@ -34,10 +37,18 @@ function FadeIn({ trigger, children }: { trigger: string; children: ReactNode })
 
 /** Trang chủ: chọn chế độ gọi (Cá nhân / Nhóm) và chủ đề trò chuyện. */
 export default function HomeScreen() {
-  const { user, tier, topics, loading, refreshUser } = useAppData();
+  const { user, tier, topics, loading, refreshUser, deviceId } = useAppData();
   const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
   const [mode, setMode] = useState<CallMode>('personal');
+  const [voicePickerOpen, setVoicePickerOpen] = useState(false);
+  const voiceScope = user?.uid ?? (deviceId || undefined);
+  const { preference, setPreference } = useVoicePreference(voiceScope);
+  const selectedVoice = getVoiceProfile(preference);
+  const voiceLabel =
+    preference === AUTO_VOICE || !selectedVoice
+      ? 'Ngẫu nhiên nam/nữ · mỗi phiên một giọng hợp chủ đề'
+      : `${selectedVoice.name} · ${selectedVoice.pitchLabel}`;
 
   const groups = useMemo(() => {
     const map = new Map<string, Topic[]>();
@@ -140,6 +151,22 @@ export default function HomeScreen() {
               Gọi audio với AI có tính cách riêng cho từng chủ đề
             </Text>
 
+            <Pressable
+              style={({ pressed }) => [styles.voiceCard, pressed && { opacity: 0.85 }]}
+              onPress={() => setVoicePickerOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Chọn giọng AI"
+            >
+              <View style={styles.voiceIcon}>
+                <Text style={styles.voiceEmoji}>🎙️</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.voiceTitle}>Giọng AI</Text>
+                <Text style={styles.voiceDesc}>{voiceLabel}</Text>
+              </View>
+              <Text style={styles.voiceCta}>Đổi ›</Text>
+            </Pressable>
+
             {loading && topics.length === 0 && (
               <Text style={styles.empty}>Đang tải chủ đề...</Text>
             )}
@@ -179,6 +206,16 @@ export default function HomeScreen() {
           </FadeIn>
         )}
       </ScrollView>
+
+      <VoicePicker
+        visible={voicePickerOpen}
+        selected={preference}
+        onSelect={(value) => {
+          setPreference(value);
+          setVoicePickerOpen(false);
+        }}
+        onClose={() => setVoicePickerOpen(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -241,6 +278,29 @@ const styles = StyleSheet.create({
     marginTop: Spacing.lg,
   },
   sectionSub: { color: Colors.textMuted, fontSize: 13, marginTop: 2 },
+  voiceCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.accent + '44',
+    padding: Spacing.md,
+    marginTop: Spacing.md,
+  },
+  voiceIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.accent + '1F',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  voiceEmoji: { fontSize: 20 },
+  voiceTitle: { color: Colors.text, fontSize: 14, fontWeight: '800' },
+  voiceDesc: { color: Colors.textSecondary, fontSize: 12, marginTop: 2 },
+  voiceCta: { color: Colors.accent, fontSize: 13, fontWeight: '800' },
   group: { marginTop: Spacing.lg },
   groupTitle: {
     color: Colors.textSecondary,

@@ -24,8 +24,10 @@ export interface Topic {
   group: string;
   /** Tính cách AI cho chủ đề này (system instruction tiếng Việt). */
   aiPersona: string;
-  /** Giọng AI (Gemini voice name). */
+  /** Giọng AI (Gemini voice name) — dùng làm override/fallback. */
   aiVoice: string;
+  /** Profile giọng mặc định cho chủ đề (xem `src/data/voices.ts`). */
+  voiceProfileId?: string;
   /** Cách nói riêng cho chủ đề (nếu có). Bỏ trống để dùng AI_SPEAKING_STYLE mặc định. */
   aiSpeakingStyle?: string;
   active: boolean;

@@ -17,6 +17,8 @@ import {
   HAS_AI_BACKEND,
 } from '../lib/config';
 import { firebaseReady, functions } from '../lib/firebase';
+import type { VoiceProfile } from '../data/voices';
+import { buildGreetingPrompt, pickGreeting } from '../data/greetings';
 import type { Topic, UserProfile } from '../types';
 
 export type AiCallPhase = 'idle' | 'connecting' | 'connected' | 'error' | 'ended';
@@ -24,28 +26,11 @@ export type AiCallPhase = 'idle' | 'connecting' | 'connected' | 'error' | 'ended
 interface UseAiCallParams {
   topic: Topic;
   user: UserProfile | null; // null = guest
+  /** Giọng đã chọn cho phiên gọi này (mặc định theo chủ đề). */
+  voiceProfile?: VoiceProfile | null;
 }
 
 /** Hội thoại mô phỏng khi chạy chế độ demo (chưa cấu hình backend). */
-/** Prompt nội bộ để AI chủ động mở lời (không hiển thị cho người dùng). */
-function buildGreetingPrompt(topic: Topic): string {
-  return `Bạn đang bắt đầu một cuộc gọi thoại. Hãy mở lời trước như một người thật đang gặp người dùng, đúng cảm xúc và tính cách của chủ đề "${topic.name}". Chào tự nhiên, linh hoạt (có thể hỏi thăm hoặc chia sẻ một câu cảm nhận), không dùng câu mẫu sáo rỗng, không giới thiệu dài. Chỉ 1-2 câu ngắn rồi để người dùng đáp lại.`;
-}
-
-function buildMockGreeting(topic: Topic): string {
-  const byId: Record<string, string> = {
-    vui: 'Ê chào bạn! Nay có chuyện gì vui kể mình nghe với, mình đang hóng đây.',
-    buon: 'Chào bạn... mình ở đây với bạn. Hôm nay lòng bạn đang nặng chuyện gì vậy?',
-    'tinh-yeu': 'Chào bạn nha. Dạo này chuyện trái tim sao rồi, kể mình nghe với.',
-    'gia-dinh': 'Chào bạn, mình đây. Dạo này chuyện ở nhà có điều gì làm bạn để tâm không?',
-    'tu-van-tinh-cam': 'Chào bạn, mình ở đây cùng bạn. Bạn đang vướng chuyện gì, cứ nói từ từ nhé.',
-    'nghe-nghiep': 'Chào bạn. Chuyện công việc dạo này thế nào, có gì đang khiến bạn suy nghĩ không?',
-    'hoc-tap': 'Chào bạn! Dạo này việc học thế nào, có gì làm bạn áp lực không?',
-    'suc-khoe': 'Chào bạn. Dạo này cơ thể và tinh thần bạn thấy sao rồi?',
-  };
-  return byId[topic.id] ?? `Chào bạn, mình đang ở đây. Có điều gì về ${topic.name.toLowerCase()} bạn muốn chia sẻ không?`;
-}
-
 const MOCK_AI_LINES = [
   'Nghe bạn kể vậy, mình thấy chuyện này thật không dễ dàng chút nào.',
   'Bạn cứ kể thêm cho mình nghe, mình đang lắng nghe đây.',
@@ -61,7 +46,7 @@ const MOCK_AI_LINES = [
  * - Transcript realtime, giới hạn guest (client + server)
  * - Khi chưa cấu hình Firebase: chạy phiên demo mô phỏng để thử UI
  */
-export function useAiCall({ topic, user }: UseAiCallParams) {
+export function useAiCall({ topic, user, voiceProfile }: UseAiCallParams) {
   const [phase, setPhase] = useState<AiCallPhase>('idle');
   const [error, setError] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
@@ -177,7 +162,10 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
       setPhase('connected');
       let index = 0;
       const pushLine = () => {
-        const text = index === 0 ? buildMockGreeting(topic) : MOCK_AI_LINES[(index - 1) % MOCK_AI_LINES.length];
+        const text =
+          index === 0
+            ? pickGreeting(topic.id, user?.displayName)
+            : MOCK_AI_LINES[(index - 1) % MOCK_AI_LINES.length];
         index += 1;
         setTranscripts((prev) => [...prev, { from: 'ai', text }]);
         setAiSpeaking(true);
@@ -186,7 +174,7 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
       };
       later(1200, pushLine);
     });
-  }, []);
+  }, [topic.id, user?.displayName]);
 
   const start = useCallback(async (resumeRequested: boolean = false) => {
     setError(null);
@@ -304,7 +292,7 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
         token: devLive ? '' : token,
         apiKey: devLive ? token : undefined,
         systemInstruction: `${topic.aiPersona}\n\n${speakingStyle}`,
-        voiceName: topic.aiVoice || DEFAULT_AI_VOICE,
+        voiceName: voiceProfile?.geminiVoiceName || topic.aiVoice || DEFAULT_AI_VOICE,
         languageCode: AI_LANGUAGE_CODE,
         events: {
           onReady: () => {
@@ -318,7 +306,7 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
                 greetingTimerRef.current = null;
                 setGreeting(false);
               }, 15000);
-              clientRef.current?.sendUserText(buildGreetingPrompt(topic));
+              clientRef.current?.sendUserText(buildGreetingPrompt(topic, user?.displayName));
             }
             startMic().then((ok) => {
               if (!ok) {
@@ -385,7 +373,7 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
     );
     clientRef.current = client;
     client.connect();
-  }, [guest, demoMode, devLive, topic, user, runMockSession, startMic, teardown, stopGreeting]);
+  }, [guest, demoMode, devLive, topic, user, voiceProfile, runMockSession, startMic, teardown, stopGreeting]);
 
   useEffect(() => {
     startRef.current = start;
