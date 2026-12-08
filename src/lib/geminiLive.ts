@@ -228,6 +228,22 @@ export class GeminiLiveClient {
     this.ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } }));
   }
 
+  /**
+   * Gửi một lượt văn bản phía client để "châm" cho model bắt đầu nói
+   * (dùng cho việc AI chủ động mở lời hỏi thăm trước).
+   */
+  sendUserText(text: string): void {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.setupDone) return;
+    this.ws.send(
+      JSON.stringify({
+        clientContent: {
+          turns: [{ role: 'user', parts: [{ text }] }],
+          turnComplete: true,
+        },
+      }),
+    );
+  }
+
   /** Đóng kết nối. */
   close(): void {
     this.closedByUs = true;

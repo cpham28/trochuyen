@@ -27,8 +27,26 @@ interface UseAiCallParams {
 }
 
 /** Hội thoại mô phỏng khi chạy chế độ demo (chưa cấu hình backend). */
+/** Prompt nội bộ để AI chủ động mở lời (không hiển thị cho người dùng). */
+function buildGreetingPrompt(topic: Topic): string {
+  return `Bạn đang bắt đầu một cuộc gọi thoại. Hãy mở lời trước như một người thật đang gặp người dùng, đúng cảm xúc và tính cách của chủ đề "${topic.name}". Chào tự nhiên, linh hoạt (có thể hỏi thăm hoặc chia sẻ một câu cảm nhận), không dùng câu mẫu sáo rỗng, không giới thiệu dài. Chỉ 1-2 câu ngắn rồi để người dùng đáp lại.`;
+}
+
+function buildMockGreeting(topic: Topic): string {
+  const byId: Record<string, string> = {
+    vui: 'Ê chào bạn! Nay có chuyện gì vui kể mình nghe với, mình đang hóng đây.',
+    buon: 'Chào bạn... mình ở đây với bạn. Hôm nay lòng bạn đang nặng chuyện gì vậy?',
+    'tinh-yeu': 'Chào bạn nha. Dạo này chuyện trái tim sao rồi, kể mình nghe với.',
+    'gia-dinh': 'Chào bạn, mình đây. Dạo này chuyện ở nhà có điều gì làm bạn để tâm không?',
+    'tu-van-tinh-cam': 'Chào bạn, mình ở đây cùng bạn. Bạn đang vướng chuyện gì, cứ nói từ từ nhé.',
+    'nghe-nghiep': 'Chào bạn. Chuyện công việc dạo này thế nào, có gì đang khiến bạn suy nghĩ không?',
+    'hoc-tap': 'Chào bạn! Dạo này việc học thế nào, có gì làm bạn áp lực không?',
+    'suc-khoe': 'Chào bạn. Dạo này cơ thể và tinh thần bạn thấy sao rồi?',
+  };
+  return byId[topic.id] ?? `Chào bạn, mình đang ở đây. Có điều gì về ${topic.name.toLowerCase()} bạn muốn chia sẻ không?`;
+}
+
 const MOCK_AI_LINES = [
-  'Chào bạn! Mình ở đây rồi, bạn muốn tâm sự gì hôm nay nhỉ?',
   'Nghe bạn kể vậy, mình thấy chuyện này thật không dễ dàng chút nào.',
   'Bạn cứ kể thêm cho mình nghe, mình đang lắng nghe đây.',
   'Mình hiểu cảm giác đó. Ai từng trải qua cũng thấy mệt mỏi mà.',
@@ -48,6 +66,8 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
   const [error, setError] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
   const [aiSpeaking, setAiSpeaking] = useState(false);
+  /** AI đang ở lượt mở lời đầu tiên (để UI hiện "AI đang chào…"). */
+  const [greeting, setGreeting] = useState(false);
   const [callId, setCallId] = useState<string | null>(null);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [limitReached, setLimitReached] = useState(false);
@@ -64,6 +84,9 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
   const startRef = useRef<((resume?: boolean) => Promise<void>) | null>(null);
   const phaseRef = useRef<AiCallPhase>('idle');
   const mockTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  /** Đã gửi prompt mở lời trong phiên này chưa (tránh chào lặp khi reconnect). */
+  const greetedRef = useRef(false);
+  const greetingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const demoMode = !firebaseReady && !HAS_DEV_GEMINI_KEY;
   // Dev live: chưa có Firebase nhưng có EXPO_PUBLIC_GEMINI_API_KEY → gọi thẳng Gemini.
@@ -119,14 +142,22 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
     mockTimersRef.current = [];
   }, []);
 
+  /** Kết thúc trạng thái "AI đang chào" (xóa timer an toàn nếu còn). */
+  const stopGreeting = useCallback(() => {
+    if (greetingTimerRef.current) clearTimeout(greetingTimerRef.current);
+    greetingTimerRef.current = null;
+    setGreeting(false);
+  }, []);
+
   const teardown = useCallback(() => {
     clearMockTimers();
+    stopGreeting();
     stopMic();
     clientRef.current?.close();
     clientRef.current = null;
     playerRef.current?.dispose();
     playerRef.current = null;
-  }, [stopMic, clearMockTimers]);
+  }, [stopMic, clearMockTimers, stopGreeting]);
 
   useEffect(
     () => () => {
@@ -146,7 +177,7 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
       setPhase('connected');
       let index = 0;
       const pushLine = () => {
-        const text = MOCK_AI_LINES[index % MOCK_AI_LINES.length];
+        const text = index === 0 ? buildMockGreeting(topic) : MOCK_AI_LINES[(index - 1) % MOCK_AI_LINES.length];
         index += 1;
         setTranscripts((prev) => [...prev, { from: 'ai', text }]);
         setAiSpeaking(true);
@@ -166,6 +197,8 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
     if (!resume) {
       setElapsedSec(0);
       aiTurnClosedRef.current = false;
+      greetedRef.current = false;
+      setGreeting(false);
     }
     setPhase('connecting');
     if (!resume) setTranscripts([]);
@@ -265,16 +298,28 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
     const player = new AiAudioPlayer(setAiSpeaking);
     playerRef.current = player;
 
+    const speakingStyle = topic.aiSpeakingStyle?.trim() || AI_SPEAKING_STYLE;
     const client = new GeminiLiveClient(
       {
         token: devLive ? '' : token,
         apiKey: devLive ? token : undefined,
-        systemInstruction: `${topic.aiPersona}\n\n${AI_SPEAKING_STYLE}`,
+        systemInstruction: `${topic.aiPersona}\n\n${speakingStyle}`,
         voiceName: topic.aiVoice || DEFAULT_AI_VOICE,
         languageCode: AI_LANGUAGE_CODE,
         events: {
           onReady: () => {
             setPhase('connected');
+            // AI chủ động mở lời hỏi thăm trước — chỉ gửi một lần mỗi phiên.
+            if (!greetedRef.current) {
+              greetedRef.current = true;
+              setGreeting(true);
+              if (greetingTimerRef.current) clearTimeout(greetingTimerRef.current);
+              greetingTimerRef.current = setTimeout(() => {
+                greetingTimerRef.current = null;
+                setGreeting(false);
+              }, 15000);
+              clientRef.current?.sendUserText(buildGreetingPrompt(topic));
+            }
             startMic().then((ok) => {
               if (!ok) {
                 setError('Không truy cập được micro. Kiểm tra quyền micro cho app.');
@@ -285,9 +330,11 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
           onInterrupted: () => {
             playerRef.current?.clear();
             aiTurnClosedRef.current = true;
+            stopGreeting();
           },
           onTurnComplete: () => {
             aiTurnClosedRef.current = true;
+            stopGreeting();
           },
           onOutputTranscript: (text) => {
             transcriptBufferRef.current.ai += text;
@@ -314,6 +361,7 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
             });
           },
           onError: (msg) => {
+            stopGreeting();
             setError(msg);
             setPhase('error');
           },
@@ -337,7 +385,7 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
     );
     clientRef.current = client;
     client.connect();
-  }, [guest, demoMode, devLive, topic, user, runMockSession, startMic, teardown]);
+  }, [guest, demoMode, devLive, topic, user, runMockSession, startMic, teardown, stopGreeting]);
 
   useEffect(() => {
     startRef.current = start;
@@ -380,6 +428,7 @@ export function useAiCall({ topic, user }: UseAiCallParams) {
     error,
     muted,
     aiSpeaking,
+    greeting,
     callId,
     elapsedSec,
     limitReached,

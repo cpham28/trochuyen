@@ -26,6 +26,8 @@ export interface Topic {
   aiPersona: string;
   /** Giọng AI (Gemini voice name). */
   aiVoice: string;
+  /** Cách nói riêng cho chủ đề (nếu có). Bỏ trống để dùng AI_SPEAKING_STYLE mặc định. */
+  aiSpeakingStyle?: string;
   active: boolean;
   order: number;
 }

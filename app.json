@@ -11,6 +11,12 @@
     "icon": "./assets/images/icon.png",
     "scheme": "trochuyen",
     "userInterfaceStyle": "dark",
+    "updates": {
+      "url": "https://u.expo.dev/3c0c335e-6f69-4c9b-91b4-abb90b71815c"
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "ios": {
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.trochuyen.app"

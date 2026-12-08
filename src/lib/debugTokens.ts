@@ -1,4 +1,4 @@
-import { GEMINI_LIVE_MODEL, DEFAULT_AI_VOICE } from './config';
+import { GEMINI_LIVE_MODEL, DEFAULT_AI_VOICE, AI_LANGUAGE_CODE } from './config';
 
 /**
  * Sinh mã lệnh cURL để tạo ephemeral token Gemini Live.
@@ -12,12 +12,12 @@ export function buildTokenCurl(apiKey: string, minutes: number): string {
     "uses": 1,
     "expireTime": "${new Date(Date.now() + minutes * 60000).toISOString()}",
     "newSessionExpireTime": "${new Date(Date.now() + 60000).toISOString()}",
-    "liveConnectConstraints": {
+    "bidiGenerateContentSetup": {
       "model": "models/${GEMINI_LIVE_MODEL}",
-      "config": {
-        "sessionResumption": {},
+      "sessionResumption": {},
+      "generationConfig": {
         "responseModalities": ["AUDIO"],
-        "speechConfig": { "voiceConfig": { "prebuiltVoiceConfig": { "voiceName": "${DEFAULT_AI_VOICE}" } } }
+        "speechConfig": { "languageCode": "${AI_LANGUAGE_CODE}", "voiceConfig": { "prebuiltVoiceConfig": { "voiceName": "${DEFAULT_AI_VOICE}" } } }
       }
     }
   }'`;

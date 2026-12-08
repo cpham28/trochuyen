@@ -6,7 +6,7 @@
 export const GEMINI_LIVE_MODEL = 'gemini-4-live';
 
 /** Giọng nói mặc định của AI (Gemini Live prebuilt voice). */
-export const DEFAULT_AI_VOICE = 'vi-vn-csagent-3';
+export const DEFAULT_AI_VOICE = 'Aoede';
 
 /** Ngôn ngữ giọng AI. */
 export const AI_LANGUAGE_CODE = 'vi-VN';

@@ -156,7 +156,12 @@ export default function AiCallScreen() {
             </Text>
             <Text style={styles.headerStatus}>
               {phase === 'connecting' && 'Đang kết nối...'}
-              {phase === 'connected' && (aiCall.aiSpeaking ? 'AI đang nói' : 'Đang lắng nghe bạn')}
+              {phase === 'connected' &&
+                (aiCall.greeting
+                  ? 'AI đang chào…'
+                  : aiCall.aiSpeaking
+                    ? 'AI đang nói'
+                    : 'Đang lắng nghe bạn')}
               {phase === 'error' && 'Lỗi kết nối'}
               {phase === 'ended' && 'Cuộc gọi đã kết thúc'}
             </Text>
