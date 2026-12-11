@@ -97,7 +97,8 @@ EXPO_PUBLIC_AI_BACKEND_URL=https://trochuyen-api.<account>.workers.dev
 ```
 
 > `functions/` là bản Cloud Functions cũ, chỉ dùng được khi project bật Blaze.
-> App tự ưu tiên Worker khi có `EXPO_PUBLIC_AI_BACKEND_URL`.
+> App tự ưu tiên Worker khi có `EXPO_PUBLIC_AI_BACKEND_URL` (có fallback URL
+> công khai trong `src/lib/config.ts` cho bản OTA thiếu biến).
 
 Deploy rules + index (chạy từ thư mục gốc, cần service account key):
 
@@ -199,6 +200,21 @@ Bản cài **preview/production** nhúng `expo-updates` + `channel` + `runtimeVe
 ```bash
 npx eas-cli@latest update --channel preview --environment preview --platform android
 ```
+
+> ⚠️ `eas update` **không** đọc `env` trong `eas.json` (chỉ `eas build` đọc) và
+> không tự nạp `.env`. Phải khai báo biến trên EAS Environment:
+>
+> ```bash
+> npx eas-cli@latest env:create --environment preview \
+>   --name EXPO_PUBLIC_AI_BACKEND_URL \
+>   --value "https://trochuyen-api.trochuyen-api.workers.dev" \
+>   --visibility plaintext --type string
+> ```
+>
+> Thiếu biến này thì bản OTA mất backend, app rơi về Cloud Functions (chưa
+> deploy) và báo *"Không lấy được token AI"*. `src/lib/config.ts` có fallback
+> URL Worker công khai để chống lỗi này, nhưng vẫn nên khai báo biến cho rõ.
+> Tuyệt đối **không** đưa `EXPO_PUBLIC_GEMINI_API_KEY` vào EAS/bundle phát hành.
 
 Trong app, **Trang cá nhân → 📲 Cập nhật ứng dụng** (`src/app/update.tsx`) hiển
 thị phiên bản/runtime/kênh/nguồn đang chạy và cho phép:

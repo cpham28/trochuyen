@@ -56,8 +56,18 @@ export const HAS_DEV_GEMINI_KEY = DEV_GEMINI_API_KEY.length > 0;
  * EXPO_PUBLIC_AI_BACKEND_URL=https://trochuyen-api.<account>.workers.dev
  *
  * Worker cấp ephemeral token Gemini + Agora token, giữ bí mật API key.
+ *
+ * Có URL fallback công khai vì `eas update` KHÔNG đọc `env` trong `eas.json`
+ * (chỉ `eas build` đọc) — bản OTA thiếu biến sẽ mất backend và app rơi về
+ * Cloud Functions (chưa deploy) với lỗi "Không lấy được token AI".
+ * URL Worker không phải secret nên fallback an toàn; API key vẫn chỉ nằm ở Worker.
  */
-export const AI_BACKEND_URL = (process.env.EXPO_PUBLIC_AI_BACKEND_URL ?? '').trim().replace(/\/+$/, '');
+const CONFIGURED_AI_BACKEND_URL = (process.env.EXPO_PUBLIC_AI_BACKEND_URL ?? '')
+  .trim()
+  .replace(/\/+$/, '');
+
+export const AI_BACKEND_URL =
+  CONFIGURED_AI_BACKEND_URL || 'https://trochuyen-api.trochuyen-api.workers.dev';
 
 /** Cờ báo đã cấu hình backend token. */
 export const HAS_AI_BACKEND = AI_BACKEND_URL.length > 0;

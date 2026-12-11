@@ -233,6 +233,10 @@ export function useAiCall({ topic, user, voiceProfile }: UseAiCallParams) {
           setError('Bạn đã dùng hết lượt gọi AI miễn phí hôm nay. Đăng ký để tiếp tục!');
         } else if (code === 'unauthenticated' || code === 'failed-precondition') {
           setError('Không gọi được hệ thống AI. Vui lòng thử lại sau.');
+        } else if (code === 'upstream') {
+          setError('AI đang quá tải hoặc tạm hết quota. Thử lại sau ít phút.');
+        } else if (!(e instanceof AiBackendError)) {
+          setError('Không kết nối được máy chủ AI. Kiểm tra mạng rồi thử lại.');
         } else {
           setError('Không lấy được token AI. Thử lại sau.');
         }
@@ -253,7 +257,7 @@ export function useAiCall({ topic, user, voiceProfile }: UseAiCallParams) {
         } else if (code.includes('permission-denied')) {
           setError('Không gọi được hệ thống AI. Kiểm tra Cloud Functions đã deploy chưa.');
         } else {
-          setError('Không lấy được token AI. Thử lại sau.');
+          setError('Bản cập nhật thiếu cấu hình AI backend. Hãy cập nhật ứng dụng.');
         }
         setPhase('error');
         return;
