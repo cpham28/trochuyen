@@ -84,7 +84,7 @@ export default function AiCallScreen() {
   const { topics, user, deviceId } = useAppData();
   const router = useRouter();
   const topic = topics.find((t) => t.id === topicId);
-  const voiceScope = user?.uid ?? deviceId ?? undefined;
+  const voiceScope = user?.uid ?? (deviceId || undefined);
   const { preference: voicePreference, ready: voiceReady } = useVoicePreference(voiceScope);
   // Chọn giọng một lần cho cả phiên: chờ đọc xong preference rồi mới random.
   // Ở chế độ tự động, mỗi cuộc gọi có thể mở lời bằng nam hoặc nữ.
