@@ -28,6 +28,9 @@ export default function ProfileScreen() {
           <Pressable style={styles.alt} onPress={() => router.push('/auth/login')}>
             <Text style={styles.altText}>Đã có tài khoản? Đăng nhập</Text>
           </Pressable>
+          <Pressable style={styles.updateLink} onPress={() => router.push('/update')}>
+            <Text style={styles.updateLinkText}>📲 Cập nhật ứng dụng</Text>
+          </Pressable>
         </View>
       </SafeAreaView>
     );
@@ -85,6 +88,9 @@ export default function ProfileScreen() {
           <Pressable style={styles.menuItem} onPress={() => router.push('/history')}>
             <Text style={styles.menuText}>🕐 Lịch sử trò chuyện</Text>
           </Pressable>
+          <Pressable style={styles.menuItem} onPress={() => router.push('/update')}>
+            <Text style={styles.menuText}>📲 Cập nhật ứng dụng</Text>
+          </Pressable>
           <Pressable style={[styles.menuItem, styles.logoutItem]} onPress={onLogout}>
             <Text style={[styles.menuText, { color: Colors.danger }]}>🚪 Đăng xuất</Text>
           </Pressable>
@@ -118,6 +124,8 @@ const styles = StyleSheet.create({
   ctaText: { color: '#fff', fontWeight: '800' },
   alt: { marginTop: Spacing.md },
   altText: { color: Colors.textSecondary, fontSize: 13 },
+  updateLink: { marginTop: Spacing.lg, paddingVertical: Spacing.sm },
+  updateLinkText: { color: Colors.accent, fontSize: 14, fontWeight: '700' },
   header: { alignItems: 'center', paddingTop: Spacing.xl, paddingBottom: Spacing.lg },
   avatar: {
     width: 80,

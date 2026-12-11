@@ -10,6 +10,7 @@
     "expo": "~58.1.1",
     "expo-asset": "~58.0.21",
     "expo-audio": "~58.0.12",
+    "expo-camera": "~58.0.14",
     "expo-constants": "~58.0.15",
     "expo-crypto": "~58.0.9",
     "expo-dev-client": "~58.0.22",
@@ -40,10 +41,12 @@
     "react-native-worklets": "0.13.0"
   },
   "devDependencies": {
+    "@breezystack/lamejs": "^1.2.7",
     "@react-native/metro-config": "^0.88.1",
     "@types/react": "~19.3.0",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
+    "qrcode": "^1.5.4",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -52,7 +55,9 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "gen:voice-samples": "node scripts/gen-voice-samples.mjs",
+    "gen:update-qr": "node scripts/gen-update-qr.mjs"
   },
   "private": true
 }

@@ -54,3 +54,6 @@ example
 
 # cloudflare worker
 .wrangler/
+
+# QR cập nhật (sinh tự động, không cần commit)
+update-qr-*.png

@@ -1,11 +1,17 @@
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect } from 'react';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Colors, Spacing, Radius } from '@/constants/theme';
 import {
   AUTO_VOICE,
+  voiceSampleSource,
   voicesByGender,
   type VoiceGender,
   type VoiceProfile,
 } from '@/data/voices';
+import { useVoicePreview } from '@/hooks/useVoicePreview';
+
+/** Giọng đại diện phát thử cho lựa chọn "Tự động theo chủ đề". */
+const AUTO_PREVIEW_VOICE_ID = 'nu-am';
 
 interface VoicePickerProps {
   visible: boolean;
@@ -17,15 +23,61 @@ interface VoicePickerProps {
   onClose: () => void;
 }
 
+function PreviewButton({
+  playing,
+  loading,
+  label,
+  onPress,
+}: {
+  playing: boolean;
+  loading: boolean;
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={(event) => {
+        // Không để chạm nút nghe thử làm chọn luôn giọng bên ngoài.
+        event.stopPropagation();
+        onPress();
+      }}
+      hitSlop={8}
+      style={({ pressed }) => [
+        styles.previewBtn,
+        playing && styles.previewBtnActive,
+        pressed && { opacity: 0.7 },
+      ]}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ busy: loading, selected: playing }}
+    >
+      {loading ? (
+        <ActivityIndicator size="small" color={Colors.accent} />
+      ) : (
+        <Text style={[styles.previewIcon, playing && styles.previewIconActive]}>
+          {playing ? '⏸' : '▶'}
+        </Text>
+      )}
+    </Pressable>
+  );
+}
+
 function VoiceRow({
   profile,
   active,
+  playing,
+  loading,
   onPress,
+  onPreview,
 }: {
   profile: VoiceProfile;
   active: boolean;
+  playing: boolean;
+  loading: boolean;
   onPress: () => void;
+  onPreview: () => void;
 }) {
+  const previewable = !!voiceSampleSource(profile.id);
   return (
     <Pressable
       style={({ pressed }) => [styles.row, active && styles.rowActive, pressed && { opacity: 0.8 }]}
@@ -46,8 +98,15 @@ function VoiceRow({
         </View>
         <Text style={styles.rowDesc}>{profile.description}</Text>
       </View>
-      <Text style={[styles.check, active && styles.checkActive]}>{active ? '✓' : ''}</Text>
-    </Pressable>
+      {previewable && (
+        <PreviewButton
+          playing={playing}
+          loading={loading}
+          label={playing ? `Dừng nghe thử giọng ${profile.name}` : `Nghe thử giọng ${profile.name}`}
+          onPress={onPreview}
+        />
+      )}
+      <Text style={[styles.check, active && styles.checkActive]}>{active ? '✓' : ''}</Text>    </Pressable>
   );
 }
 
@@ -55,11 +114,13 @@ function GenderSection({
   label,
   gender,
   selected,
+  preview,
   onSelect,
 }: {
   label: string;
   gender: VoiceGender;
   selected: string;
+  preview: ReturnType<typeof useVoicePreview>;
   onSelect: (value: string) => void;
 }) {
   const voices = voicesByGender(gender);
@@ -71,7 +132,10 @@ function GenderSection({
           key={voice.id}
           profile={voice}
           active={selected === voice.id}
+          playing={preview.isPlaying(voice.id)}
+          loading={preview.isLoading(voice.id)}
           onPress={() => onSelect(voice.id)}
+          onPreview={() => preview.toggle(voice.id)}
         />
       ))}
     </View>
@@ -80,17 +144,35 @@ function GenderSection({
 
 /** Bottom sheet chọn giọng AI: tự động theo chủ đề, nam, nữ. */
 export function VoicePicker({ visible, selected, topicName, onSelect, onClose }: VoicePickerProps) {
+  const preview = useVoicePreview();
+  const { stop: stopPreview, toggle: togglePreview, isPlaying, isLoading } = preview;
+
+  // Đóng sheet (hoặc rời màn) thì dừng mẫu đang phát.
+  useEffect(() => {
+    if (!visible) stopPreview();
+  }, [visible, stopPreview]);
+
+  const handleSelect = (value: string) => {
+    stopPreview();
+    onSelect(value);
+  };
+
+  const handleClose = () => {
+    stopPreview();
+    onClose();
+  };
+
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <Pressable style={styles.overlay} onPress={onClose}>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose}>
+      <Pressable style={styles.overlay} onPress={handleClose}>
         <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
           <View style={styles.handle} />
           <View style={styles.header}>
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>Giọng AI</Text>
-              <Text style={styles.subtitle}>Chọn giọng nam/nữ, trầm/cao, truyền cảm</Text>
+              <Text style={styles.subtitle}>Chạm ▶ để nghe thử, rồi chọn giọng hợp với bạn</Text>
             </View>
-            <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="Đóng chọn giọng">
+            <Pressable onPress={handleClose} hitSlop={12} accessibilityLabel="Đóng chọn giọng">
               <Text style={styles.close}>✕</Text>
             </Pressable>
           </View>
@@ -102,7 +184,7 @@ export function VoicePicker({ visible, selected, topicName, onSelect, onClose }:
                 selected === AUTO_VOICE && styles.rowActive,
                 pressed && { opacity: 0.8 },
               ]}
-              onPress={() => onSelect(AUTO_VOICE)}
+              onPress={() => handleSelect(AUTO_VOICE)}
               accessibilityRole="button"
               accessibilityState={{ selected: selected === AUTO_VOICE }}
             >
@@ -117,13 +199,33 @@ export function VoicePicker({ visible, selected, topicName, onSelect, onClose }:
                     : 'Mỗi phiên chọn ngẫu nhiên nam/nữ phù hợp chủ đề.'}
                 </Text>
               </View>
+              {!!voiceSampleSource(AUTO_PREVIEW_VOICE_ID) && (
+                <PreviewButton
+                  playing={isPlaying(AUTO_PREVIEW_VOICE_ID)}
+                  loading={isLoading(AUTO_PREVIEW_VOICE_ID)}
+                  label="Nghe thử giọng mẫu"
+                  onPress={() => togglePreview(AUTO_PREVIEW_VOICE_ID)}
+                />
+              )}
               <Text style={[styles.check, selected === AUTO_VOICE && styles.checkActive]}>
                 {selected === AUTO_VOICE ? '✓' : ''}
               </Text>
             </Pressable>
 
-            <GenderSection label="Giọng nam" gender="male" selected={selected} onSelect={onSelect} />
-            <GenderSection label="Giọng nữ" gender="female" selected={selected} onSelect={onSelect} />
+            <GenderSection
+              label="Giọng nam"
+              gender="male"
+              selected={selected}
+              preview={preview}
+              onSelect={handleSelect}
+            />
+            <GenderSection
+              label="Giọng nữ"
+              gender="female"
+              selected={selected}
+              preview={preview}
+              onSelect={handleSelect}
+            />
           </ScrollView>
         </Pressable>
       </Pressable>
@@ -218,6 +320,22 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   pitchBadgeText: { color: Colors.textSecondary, fontSize: 10, fontWeight: '700' },
+  previewBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: Radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surfaceLight,
+  },
+  previewBtnActive: {
+    borderColor: Colors.accent,
+    backgroundColor: Colors.accent + '22',
+  },
+  previewIcon: { color: Colors.textSecondary, fontSize: 13, marginLeft: 2 },
+  previewIconActive: { color: Colors.accent, marginLeft: 0 },
   check: { color: 'transparent', fontSize: 16, fontWeight: '900', width: 20, textAlign: 'center' },
   checkActive: { color: Colors.accent },
 });

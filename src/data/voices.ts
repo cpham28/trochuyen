@@ -1,4 +1,6 @@
+import type { AudioSource } from 'expo-audio';
 import type { Topic } from '../types';
+import { VOICE_SAMPLE_SOURCES } from './voiceSamples.generated';
 
 /**
  * Giọng AI theo chủ đề.
@@ -15,6 +17,10 @@ import type { Topic } from '../types';
  *
  * Ở chế độ "tự động", mỗi phiên gọi chọn ngẫu nhiên một giọng trong nhóm hợp
  * chủ đề (có cả nam lẫn nữ) — xem `VOICE_POOL_BY_TOPIC` + `pickSessionVoice`.
+ *
+ * Audio mẫu để "nghe thử" (VoicePicker) nằm ở `assets/voices/` và được sinh bởi
+ * `scripts/gen-voice-samples.mjs` (dùng `npm run gen:voice-samples`). Map asset
+ * nằm trong `voiceSamples.generated.ts` — chạy lại script khi thêm/đổi giọng.
  */
 export type VoiceGender = 'male' | 'female';
 export type VoicePitch = 'low' | 'medium' | 'high';
@@ -189,6 +195,15 @@ export function pickSessionVoice(
 export function getVoiceProfile(id: string | null | undefined): VoiceProfile | null {
   if (!id || id === AUTO_VOICE) return null;
   return VOICE_BY_ID.get(id) ?? VOICE_BY_NAME.get(id) ?? null;
+}
+
+/**
+ * Asset audio mẫu để nghe thử giọng (bundle sẵn, sinh bởi
+ * `scripts/gen-voice-samples.mjs`). Trả về `null` nếu chưa có mẫu.
+ */
+export function voiceSampleSource(id: string | null | undefined): AudioSource | null {
+  if (!id) return null;
+  return VOICE_SAMPLE_SOURCES[id] ?? null;
 }
 
 /**

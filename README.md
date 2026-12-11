@@ -150,6 +150,22 @@ node scripts/list-voices.mjs --json > scripts/voices.vi-VN.json
 
 Sau khi sửa `src/data/voices.ts` hoặc seed, chạy lại `functions/seed.js` để đồng bộ Firestore.
 
+### Nghe thử giọng trước khi chọn
+
+Thẻ **Giọng AI** có nút ▶ cho từng giọng để nghe câu mẫu tiếng Việt trước khi chọn.
+File mẫu bundle sẵn trong `assets/voices/` nên phát offline, không tốn token và
+được sinh bằng **đúng Gemini Live** (`voiceName` + `languageCode vi-VN`) để khớp
+chất giọng của cuộc gọi thật:
+
+```bash
+npm run gen:voice-samples                          # sinh các giọng còn thiếu (MP3)
+npm run gen:voice-samples -- --force               # sinh lại tất cả
+npm run gen:voice-samples -- --format wav          # xuất WAV thay vì MP3
+```
+
+Script tự ghi `src/data/voiceSamples.generated.ts` (map giọng → asset). Khi thêm
+hoặc đổi giọng trong `src/data/voices.ts`, chạy lại script để có mẫu mới.
+
 
 ## 5. Tạo Agent / VIP / Admin (bằng tay, phase 1)
 
@@ -174,6 +190,38 @@ npx expo run:android
 npx eas-cli@latest build --profile development --platform android
 ```
 
+## 8. Cập nhật app qua OTA + mã QR
+
+Bản cài **preview/production** nhúng `expo-updates` + `channel` + `runtimeVersion`
+(ví dụ `"1.0.1"`) sẽ tự kiểm tra bản mới mỗi lần mở. Thay đổi **JS/asset** được
+đẩy lên bằng một lệnh, không cần build lại APK:
+
+```bash
+npx eas-cli@latest update --channel preview --environment preview --platform android
+```
+
+Trong app, **Trang cá nhân → 📲 Cập nhật ứng dụng** (`src/app/update.tsx`) hiển
+thị phiên bản/runtime/kênh/nguồn đang chạy và cho phép:
+
+- **Kiểm tra cập nhật** — gọi `checkForUpdateAsync()` → `fetchUpdateAsync()`.
+- **Quét mã QR để cập nhật** — quét mã do script sinh ra để kích hoạt kiểm tra ngay.
+  Mã chỉ chứa `{ v, app, pid, ch, rt, note }`, không có link tải và không có bí mật.
+
+Sinh mã QR cho kênh `preview` (in ra terminal + lưu ảnh `update-qr-preview.png`):
+
+```bash
+npm run gen:update-qr
+npm run gen:update-qr -- --note "Bản 11/12" --channel preview --runtime 1.0.1
+```
+
+App từ chối mã của project/kênh khác. Nếu mã có `rt` lệch `runtimeVersion` đang
+cài, app báo **cần cài APK mới** thay vì tải OTA sai phiên bản.
+
+**Giới hạn:** OTA chỉ đổi JS/asset. Khi thêm/sửa native (module, quyền, plugin,
+config plugin), phải build APK mới và cài lại; sau đó tăng `runtimeVersion`
+(vd. `1.0.2`) để các bản cũ không nhận nhầm update. Dev client/Expo Go không dùng
+được Updates API.
+
 ## Cấu trúc chính
 
 ```
@@ -182,6 +230,7 @@ src/
     (tabs)/               # index (chủ đề) · history · profile · agent-console
     call/[topicId].tsx     # cuộc gọi AI (transcript, mute, giới hạn guest)
     choose-agent.tsx       # chọn agent (VIP: mã AG-XXXX / danh sách online)
+    update.tsx             # cập nhật OTA + quét mã QR
     agent-wait/[callId].tsx# hàng chờ
     agent-call/[callId].tsx# cuộc gọi người thật + chat text song song
     auth/                 # login / register

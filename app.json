@@ -14,9 +14,7 @@
     "updates": {
       "url": "https://u.expo.dev/3c0c335e-6f69-4c9b-91b4-abb90b71815c"
     },
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
+    "runtimeVersion": "1.0.1",
     "ios": {
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.trochuyen.app"
@@ -30,9 +28,6 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "blockedPermissions": [
-        "android.permission.CAMERA"
-      ],
       "permissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.MODIFY_AUDIO_SETTINGS",
@@ -55,6 +50,14 @@
         {
           "microphonePermission": "Cho phép $(PRODUCT_NAME) truy cập micro để trò chuyện bằng giọng nói.",
           "enableBackgroundPlayback": true
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Cho phép $(PRODUCT_NAME) dùng camera để quét mã QR cập nhật ứng dụng.",
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
         }
       ],
       [
