@@ -10,15 +10,14 @@ import {
 } from '@/data/voices';
 import { useVoicePreview } from '@/hooks/useVoicePreview';
 
-/** Giọng đại diện phát thử cho lựa chọn "Tự động theo chủ đề". */
-const AUTO_PREVIEW_VOICE_ID = 'nu-am';
-
 interface VoicePickerProps {
   visible: boolean;
   /** `auto` hoặc profile ID. */
   selected: string;
   /** Tên chủ đề đang xem (để mô tả chế độ tự động). */
   topicName?: string;
+  /** Giọng mặc định của chủ đề (dùng để nghe thử dòng "Tự động theo chủ đề"). */
+  defaultPreviewVoiceId?: string;
   onSelect: (value: string) => void;
   onClose: () => void;
 }
@@ -143,9 +142,17 @@ function GenderSection({
 }
 
 /** Bottom sheet chọn giọng AI: tự động theo chủ đề, nam, nữ. */
-export function VoicePicker({ visible, selected, topicName, onSelect, onClose }: VoicePickerProps) {
+export function VoicePicker({
+  visible,
+  selected,
+  topicName,
+  defaultPreviewVoiceId,
+  onSelect,
+  onClose,
+}: VoicePickerProps) {
   const preview = useVoicePreview();
   const { stop: stopPreview, toggle: togglePreview, isPlaying, isLoading } = preview;
+  const autoPreviewVoiceId = defaultPreviewVoiceId || 'nu-am';
 
   // Đóng sheet (hoặc rời màn) thì dừng mẫu đang phát.
   useEffect(() => {
@@ -195,16 +202,16 @@ export function VoicePicker({ visible, selected, topicName, onSelect, onClose }:
                 <Text style={styles.rowTitle}>Tự động theo chủ đề</Text>
                 <Text style={styles.rowDesc}>
                   {topicName
-                    ? `Đang xem "${topicName}" — mỗi phiên chọn ngẫu nhiên nam/nữ phù hợp chủ đề.`
-                    : 'Mỗi phiên chọn ngẫu nhiên nam/nữ phù hợp chủ đề.'}
+                    ? `Đang xem "${topicName}" — dùng đúng giọng mặc định của chủ đề này.`
+                    : 'Mỗi chủ đề dùng đúng giọng mặc định của chủ đề đó.'}
                 </Text>
               </View>
-              {!!voiceSampleSource(AUTO_PREVIEW_VOICE_ID) && (
+              {!!voiceSampleSource(autoPreviewVoiceId) && (
                 <PreviewButton
-                  playing={isPlaying(AUTO_PREVIEW_VOICE_ID)}
-                  loading={isLoading(AUTO_PREVIEW_VOICE_ID)}
-                  label="Nghe thử giọng mẫu"
-                  onPress={() => togglePreview(AUTO_PREVIEW_VOICE_ID)}
+                  playing={isPlaying(autoPreviewVoiceId)}
+                  loading={isLoading(autoPreviewVoiceId)}
+                  label={topicName ? `Nghe thử giọng mặc định của ${topicName}` : 'Nghe thử giọng mặc định theo chủ đề'}
+                  onPress={() => togglePreview(autoPreviewVoiceId)}
                 />
               )}
               <Text style={[styles.check, selected === AUTO_VOICE && styles.checkActive]}>

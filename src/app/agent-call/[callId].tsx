@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
+  Alert,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -16,6 +17,9 @@ import { useAppData } from '@/hooks/useAppData';
 import { useAgoraCall } from '@/hooks/useAgoraCall';
 import { watchCall, endCall, watchChatMessages, sendChatMessage } from '@/lib/callsService';
 import { firebaseReady } from '@/lib/firebase';
+import { QuickExitButton } from '@/components/QuickExitButton';
+import { createCallReport } from '@/lib/reportsService';
+import { recentTranscriptSnapshot } from '@/lib/safety';
 import type { CallDoc, ChatMessage } from '@/types';
 
 /**
@@ -80,6 +84,34 @@ export default function AgentCallScreen() {
     sendChatMessage(callId, isAgent ? 'agent' : 'client', trimmed).catch(() => {});
   };
 
+  const report = () => {
+    if (!callId) return;
+    Alert.alert('Báo cáo cuộc gọi', 'Chọn lý do', [
+      { text: 'Nội dung không an toàn', onPress: () => submitReport('Nội dung không an toàn') },
+      { text: 'Quấy rối / lừa đảo', onPress: () => submitReport('Quấy rối / lừa đảo') },
+      { text: 'Hành vi không phù hợp', onPress: () => submitReport('Hành vi không phù hợp') },
+      { text: 'Huỷ', style: 'cancel' },
+    ]);
+  };
+
+  const submitReport = async (reason: string) => {
+    try {
+      await createCallReport({
+        callId,
+        callType: 'human',
+        reporterUid: user?.uid ?? null,
+        reportedUserId: isAgent ? call?.clientId ?? null : call?.agentId ?? null,
+        topicId: call?.topicId ?? null,
+        reason,
+        transcriptSnapshot: recentTranscriptSnapshot((call?.transcript ?? []) as any),
+        elapsedSec: agora.elapsedSec,
+      });
+      Alert.alert('Đã gửi báo cáo', 'Cảm ơn bạn. Chúng tôi sẽ xem xét.');
+    } catch {
+      Alert.alert('Chưa gửi được', 'Vui lòng thử lại sau.');
+    }
+  };
+
   const hangUp = async () => {
     agora.leave();
     if (callId && firebaseReady) {
@@ -107,7 +139,10 @@ export default function AgentCallScreen() {
                   : 'Đang kết nối...'}
             </Text>
           </View>
-          <Text style={[styles.timer, { color: Colors.danger }]}>{formatDuration(agora.elapsedSec)}</Text>
+          <View style={{ alignItems: 'flex-end', gap: 6 }}>
+            <Pressable onPress={report} hitSlop={10}><Text style={{ fontSize: 18 }}>🚩</Text></Pressable>
+            <Text style={[styles.timer, { color: Colors.danger }]}>{formatDuration(agora.elapsedSec)}</Text>
+          </View>
         </View>
 
         <View style={styles.chatArea}>

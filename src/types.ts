@@ -51,6 +51,8 @@ export interface UserProfile {
   activeCallId?: string | null;
   lastSeen?: number;
   createdAt?: number;
+  /** Tr?ng th?i duy?t agent (m?c ??nh coi nh? approved ?? t??ng th?ch). */
+  agentStatus?: 'pending' | 'approved' | 'suspended';
 }
 
 /** Document cuộc gọi trong Firestore. */
@@ -98,4 +100,67 @@ export interface AiCallToken {
   token: string;
   /** Thời điểm hết hạn epoch ms. */
   expiresAt: number;
+}
+
+/** Báo cáo vi phạm/sự cố trong cuộc gọi. */
+export interface CallReport {
+  id?: string;
+  callId: string;
+  callType: CallType | 'group';
+  reporterUid?: string | null;
+  reporterDeviceId?: string | null;
+  reportedUserId?: string | null;
+  topicId?: string | null;
+  reason: string;
+  note?: string;
+  transcriptSnapshot?: TranscriptLine[];
+  elapsedSec?: number;
+  status: 'open' | 'reviewed' | 'actioned';
+  createdAt: number;
+}
+
+/** Nhật ký tâm trạng sau cuộc gọi. */
+export interface MoodLog {
+  id?: string;
+  uid?: string | null;
+  deviceId?: string | null;
+  callId?: string | null;
+  topicId?: string | null;
+  mood: 'great' | 'okay' | 'sad' | 'anxious' | 'tired';
+  note?: string;
+  createdAt: number;
+}
+
+/** Câu nói/hội thoại được người dùng lưu lại. */
+export interface SavedQuote {
+  id?: string;
+  uid: string;
+  callId?: string | null;
+  topicId?: string | null;
+  from: TranscriptLine['from'];
+  text: string;
+  createdAt: number;
+}
+
+/** Bộ nhớ nhẹ về người dùng (opt-in). */
+export interface UserMemory {
+  uid: string;
+  enabled: boolean;
+  nickname?: string;
+  concerns?: string;
+  preferences?: string;
+  updatedAt: number;
+}
+
+/** Sự kiện an toàn được ghi nhận. */
+export interface SafetyEvent {
+  id?: string;
+  callId?: string | null;
+  uid?: string | null;
+  deviceId?: string | null;
+  kind: 'crisis' | 'moderation' | 'report';
+  level: 'low' | 'medium' | 'high';
+  reason: string;
+  matchedText?: string;
+  createdAt: number;
 }

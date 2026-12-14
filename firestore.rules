@@ -39,6 +39,39 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    /** reports — người dùng/khách gửi báo cáo sự cố trong cuộc gọi. */
+    match /reports/{reportId} {
+      allow create: if (isSignedIn() && request.resource.data.reporterUid == request.auth.uid)
+        || (!isSignedIn() && request.resource.data.reporterDeviceId is string);
+      allow read, update, delete: if isAdmin();
+    }
+
+    /** moodLogs — nhật ký tâm trạng sau cuộc gọi. */
+    match /moodLogs/{logId} {
+      allow create: if (isSignedIn() && request.resource.data.uid == request.auth.uid)
+        || (!isSignedIn() && request.resource.data.deviceId is string);
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow update, delete: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+    }
+
+    /** savedQuotes — câu nói hay do người dùng lưu. */
+    match /savedQuotes/{quoteId} {
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow read, delete: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow update: if false;
+    }
+
+    /** userMemory — bộ nhớ nhẹ opt-in, chỉ chủ tài khoản. */
+    match /userMemory/{uid} {
+      allow read, write: if isSelf(uid);
+    }
+
+    /** safetyEvents — sự kiện an toàn (client ghi tối thiểu, admin đọc). */
+    match /safetyEvents/{eventId} {
+      allow create: if isSignedIn() || (request.resource.data.deviceId is string);
+      allow read, update, delete: if isAdmin();
+    }
+
     /** topics — ai cũng đọc (public), chỉ admin sửa. */
     match /topics/{topicId} {
       allow read: if true;

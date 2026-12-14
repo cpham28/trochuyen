@@ -11,90 +11,61 @@ import type { Topic } from '../types';
 /** Câu chào cho từng chủ đề (1-2 câu ngắn, văn nói). */
 export const GREETINGS_BY_TOPIC: Record<string, string[]> = {
   vui: [
-    'Ê chào bạn! Nay có chuyện gì vui kể mình nghe với, mình đang hóng đây.',
+    'Chào bạn! Mình rất vui được trò chuyện cùng bạn hôm nay 😊 Bạn có điều gì vui muốn chia sẻ không?',
     'Chào bạn nha! Hôm nay có gì làm bạn cười chưa, kể mình nghe với.',
-    'Bạn tới rồi! Nay có chuyện gì thú vị không, mình đang rảnh nghe đây.',
-    'Chào bạn! Mình vừa nghĩ ra một chuyện buồn cười, mà thôi bạn kể trước đi.',
-    'Hế lô! Nay tâm trạng bạn thế nào, có gì vui chia sẻ mình với.',
-    'Chào bạn! Ngồi xuống kể mình nghe chuyện hay ho nào.',
+    'Chào bạn! Mình đang ở đây với một tâm trạng thật nhẹ nhàng. Bạn có chuyện gì vui muốn kể không?',
   ],
   buon: [
-    'Chào bạn... mình ở đây với bạn. Hôm nay lòng bạn đang nặng chuyện gì vậy?',
+    'Chào bạn… Mình ở đây để lắng nghe bạn 💛 Bạn có thể chia sẻ bất cứ điều gì đang nặng lòng, mình sẽ không phán xét.',
     'Chào bạn, mình đang ở đây. Bạn không cần vội, cứ kể mình nghe khi nào bạn sẵn lòng.',
-    'Chào bạn... nghe giọng bạn có vẻ mệt. Hôm nay có chuyện gì không?',
-    'Chào bạn, mình ngồi đây với bạn nhé. Bạn muốn kể mình nghe chuyện gì không?',
-    'Chào bạn. Nếu hôm nay khó nói, mình cứ im lặng cùng bạn cũng được.',
-    'Chào bạn... mình ở đây. Điều gì đang làm bạn thấy nặng lòng vậy?',
+    'Chào bạn… mình ở đây với bạn. Hôm nay lòng bạn đang nặng chuyện gì vậy?',
   ],
   'tinh-yeu': [
+    'Chào bạn… Chuyện tình cảm thật nhiều cung bậc phải không? Mình ở đây để lắng nghe những điều bạn muốn chia sẻ ❤️',
     'Chào bạn nha. Dạo này chuyện trái tim sao rồi, kể mình nghe với.',
-    'Chào bạn! Người ấy dạo này thế nào, có gì mới không?',
-    'Chào bạn nha. Hôm nay có chuyện gì làm tim bạn xao xuyến không?',
-    'Chào bạn! Mình tò mò quá, dạo này bạn với crush sao rồi?',
-    'Chào bạn nha. Chuyện tình cảm dạo này có gì khiến bạn nghĩ nhiều không?',
-    'Chào bạn! Ngồi đây kể mình nghe chuyện tình cảm gần đây đi.',
+    'Chào bạn… mình ở đây, sẵn sàng lắng nghe chuyện tình cảm của bạn một cách nhẹ nhàng.',
   ],
   'gia-dinh': [
+    'Chào bạn… Quan hệ gia đình đôi khi không hề dễ dàng chút nào. Mình sẵn sàng lắng nghe bạn 🤍',
     'Chào bạn, mình đây. Dạo này chuyện ở nhà có điều gì làm bạn để tâm không?',
-    'Chào bạn. Gần đây ở nhà mọi người thế nào, có chuyện gì bạn muốn kể không?',
-    'Chào bạn, mình nghe đây. Chuyện gia đình dạo này có gì làm bạn nghĩ nhiều?',
-    'Chào bạn. Bạn với ba mẹ dạo này thế nào, có gì muốn tâm sự không?',
-    'Chào bạn. Chuyện nhà cửa gần đây có gì khiến bạn thấy nặng lòng không?',
-    'Chào bạn, mình đây. Hôm nay bạn muốn kể mình nghe chuyện gì ở nhà?',
+    'Chào bạn… chuyện gia đình có thể rất nặng lòng. Mình ở đây để lắng nghe bạn.',
   ],
   'tu-van-tinh-cam': [
+    'Chào bạn… Có những lúc chúng ta thật sự cần một người để chia sẻ về tình cảm. Mình ở đây để lắng nghe một cách nhẹ nhàng 💛',
     'Chào bạn, mình ở đây cùng bạn. Bạn đang vướng chuyện gì, cứ nói từ từ nhé.',
-    'Chào bạn. Hôm nay bạn muốn mình cùng gỡ chuyện gì?',
-    'Chào bạn, mình đang nghe đây. Có quyết định nào về tình cảm đang làm bạn khó nghĩ không?',
-    'Chào bạn. Bạn cứ kể mình nghe chuyện đang băn khoăn, mình cùng bạn gỡ từng chút.',
-    'Chào bạn, mình ở đây. Điều gì về mối quan hệ đang khiến bạn trăn trở?',
-    'Chào bạn. Hôm nay bạn muốn nhìn lại chuyện gì, mình cùng bạn phân tích nhé.',
+    'Chào bạn… mình sẽ lắng nghe thật chậm và không phán xét. Bạn muốn chia sẻ điều gì trước?',
   ],
   'nghe-nghiep': [
+    'Chào bạn! Áp lực công việc thật sự có thể rất nặng nề. Bạn có thể nói với mình về những gì đang diễn ra nhé 💼',
     'Chào bạn. Chuyện công việc dạo này thế nào, có gì đang khiến bạn suy nghĩ không?',
-    'Chào bạn, mình đây. Dạo này công việc có gì làm bạn thấy bí không?',
-    'Chào bạn. Bạn đang cân nhắc chuyện gì ở chỗ làm, kể mình nghe với.',
-    'Chào bạn. Công việc tuần này thế nào, có gì làm bạn áp lực không?',
-    'Chào bạn. Bạn đang muốn thay đổi gì trong công việc, mình cùng bạn gỡ nhé.',
-    'Chào bạn, mình nghe đây. Chuyện sếp, đồng nghiệp hay dự án dạo này sao rồi?',
+    'Chào bạn, mình ở đây để lắng nghe. Điều gì ở công việc đang làm bạn mệt nhất dạo này?',
   ],
   'hoc-tap': [
-    'Chào bạn! Dạo này việc học thế nào, có gì làm bạn áp lực không?',
-    'Chào bạn nha. Kỳ thi tới bạn thấy sao, có phần nào đang lo không?',
-    'Chào bạn! Hôm nay bạn học được gì hay chưa, kể mình nghe với.',
-    'Chào bạn. Việc học dạo này có gì làm bạn mất động lực không?',
-    'Chào bạn! Bạn đang vướng môn nào hay dự án nào, mình cùng bạn gỡ nhé.',
-    'Chào bạn nha. Dạo này bạn có cân bằng được việc học và nghỉ ngơi không?',
+    'Chào bạn! Học tập đôi khi thật sự vất vả. Mình ở đây để lắng nghe bạn 📚',
+    'Chào bạn nha. Dạo này việc học thế nào, có gì làm bạn áp lực không?',
+    'Chào bạn, mình hiểu học tập có lúc rất nặng. Bạn muốn chia sẻ điều gì trước?',
   ],
   'suc-khoe': [
+    'Chào bạn… Chăm sóc sức khỏe tinh thần cũng rất quan trọng. Bạn có thể chia sẻ với mình nhé 💚',
     'Chào bạn. Dạo này cơ thể và tinh thần bạn thấy sao rồi?',
-    'Chào bạn nha. Mấy hôm nay bạn ngủ có ngon không?',
-    'Chào bạn. Dạo này bạn có vận động gì không, hay toàn ngồi nhiều?',
-    'Chào bạn. Hôm nay bạn thấy trong người thế nào, có gì khác thường không?',
-    'Chào bạn. Bạn đang muốn thay đổi thói quen nào, mình nghe đây.',
-    'Chào bạn nha. Dạo này bạn ăn uống với nghỉ ngơi ổn không?',
+    'Chào bạn… mình ở đây để lắng nghe bạn một cách nhẹ nhàng. Bạn đang thấy thế nào dạo này?',
   ],
 };
 
 /** Kiểu mở lời để prompt Gemini đa dạng giữa các phiên. */
 const ANGLES_BY_TOPIC: Record<string, string[]> = {
-  vui: ['hỏi xem hôm nay có chuyện gì vui', 'chia sẻ một cảm nhận hào hứng', 'rủ kể chuyện thú vị vừa gặp', 'hóm hỉnh nhẹ'],
-  buon: ['hỏi han thật nhẹ nhàng', 'nói một câu như đang ở bên cạnh họ', 'chia sẻ cảm nhận ấm áp', 'mời họ kể từ từ, không thúc ép'],
-  'tinh-yeu': ['hỏi chuyện trái tim', 'trêu nhẹ kiểu bạn thân', 'chia sẻ một cảm nhận tinh tế', 'mời kể chuyện crush gần đây'],
-  'gia-dinh': ['hỏi chuyện ở nhà', 'chia sẻ cảm nhận điềm đạm', 'mời kể một chuyện gần đây', 'hỏi thăm ba mẹ hoặc người thân'],
-  'tu-van-tinh-cam': ['hỏi đang vướng chuyện gì', 'trấn an rằng có thời gian', 'chia sẻ góc nhìn bình tĩnh', 'mời kể từ đầu câu chuyện'],
-  'nghe-nghiep': ['hỏi chuyện công việc', 'chia sẻ cảm nhận thực tế', 'hỏi về một quyết định đang cân nhắc', 'khích lệ nhẹ'],
-  'hoc-tap': ['hỏi chuyện học', 'chia sẻ cảm nhận đồng hành', 'hỏi về kỳ thi hoặc đồ án', 'động viên nhẹ'],
-  'suc-khoe': ['hỏi thăm giấc ngủ và vận động', 'chia sẻ cảm nhận thư thái', 'hỏi thói quen gần đây', 'khuyến khích nhẹ, không thúc ép'],
+  vui: ['hỏi xem hôm nay có chuyện gì vui', 'chia sẻ một cảm nhận hào hứng nhẹ nhàng', 'rủ kể chuyện thú vị vừa gặp'],
+  buon: ['hỏi han thật nhẹ nhàng', 'nói như đang ở bên cạnh họ', 'mời họ kể từ từ, không thúc ép'],
+  'tinh-yeu': ['hỏi chuyện trái tim một cách dịu dàng', 'lắng nghe như bạn thân', 'mời kể chuyện gần đây'],
+  'gia-dinh': ['hỏi chuyện ở nhà nhẹ nhàng', 'thể hiện sự thấu hiểu', 'mời kể một chuyện gần đây'],
+  'tu-van-tinh-cam': ['hỏi đang vướng chuyện gì', 'trấn an rằng có thời gian', 'mời kể từ từ, không vội'],
+  'nghe-nghiep': ['hỏi chuyện công việc', 'thể hiện sự thấu hiểu áp lực', 'hỏi điều đang làm họ mệt nhất'],
+  'hoc-tap': ['hỏi chuyện học', 'đồng hành nhẹ nhàng', 'hỏi điều đang gây áp lực'],
+  'suc-khoe': ['hỏi thăm cơ thể và tinh thần', 'chia sẻ cảm nhận thư thái', 'khuyến khích nhẹ, không thúc ép'],
 };
 
-const DEFAULT_ANGLES = ['hỏi thăm tự nhiên', 'chia sẻ một cảm nhận', 'mời người dùng kể chuyện'];
+const DEFAULT_ANGLES = ['hỏi thăm tự nhiên', 'chia sẻ một cảm nhận nhẹ nhàng', 'mời người dùng kể chuyện'];
 
-/**
- * Chuẩn hóa tên người dùng trước khi đưa vào lời chào / prompt.
- * - Trim, gộp khoảng trắng, bỏ ký tự điều khiển.
- * - Giới hạn 40 ký tự để prompt không bị đẩy dài bởi tên lạ.
- */
 function resolveGreetingName(displayName?: string | null): string | null {
   if (!displayName) return null;
   const name = displayName
@@ -105,23 +76,19 @@ function resolveGreetingName(displayName?: string | null): string | null {
   return name || null;
 }
 
-/** Chèn tên người dùng vào lời chào một cách tự nhiên; không có tên thì giữ "bạn". */
 function personalizeGreeting(text: string, name: string | null): string {
   if (!name) return text;
   if (/^Bạn\b/.test(text)) return text.replace(/^Bạn\b/, name);
   if (/\bChào bạn\b/i.test(text)) return text.replace(/\bChào bạn\b/i, `Chào ${name}`);
-  if (/^Hế lô!/i.test(text)) return text.replace(/^Hế lô!/i, `Hế lô ${name}!`);
   return text.replace(/\bbạn\b/i, name);
 }
 
-/** Nhớ câu vừa dùng theo chủ đề để tránh lặp liền kề. */
 const lastIndexByTopic: Record<string, number> = {};
 
 function randomItem<T>(items: T[]): T {
   return items[Math.floor(Math.random() * items.length)];
 }
 
-/** Chọn ngẫu nhiên một câu chào, tránh lặp lại câu vừa dùng. Có tên thì chèn tên. */
 export function pickGreeting(topicId: string, displayName?: string | null): string {
   const name = resolveGreetingName(displayName);
   const pool = GREETINGS_BY_TOPIC[topicId];
@@ -131,7 +98,6 @@ export function pickGreeting(topicId: string, displayName?: string | null): stri
 
   const last = lastIndexByTopic[topicId];
   let index = Math.floor(Math.random() * pool.length);
-  // Tránh lặp liền kề khi có từ 2 câu trở lên.
   if (pool.length > 1 && index === last) {
     index = (index + 1 + Math.floor(Math.random() * (pool.length - 1))) % pool.length;
   }
@@ -139,26 +105,29 @@ export function pickGreeting(topicId: string, displayName?: string | null): stri
   return personalizeGreeting(pool[index], name);
 }
 
-/**
- * Prompt nội bộ để AI chủ động mở lời (không hiển thị cho người dùng).
- * Mỗi phiên chọn ngẫu nhiên một kiểu mở lời + một câu tham khảo.
- */
 export function buildGreetingPrompt(
   topic: Pick<Topic, 'id' | 'name'>,
   displayName?: string | null,
+  options?: { emotional?: boolean },
 ): string {
   const angles = ANGLES_BY_TOPIC[topic.id] ?? DEFAULT_ANGLES;
   const angle = randomItem(angles);
   const name = resolveGreetingName(displayName);
   const example = pickGreeting(topic.id, name);
+  const emotional = options?.emotional !== false;
 
   return [
     `Bạn đang bắt đầu một cuộc gọi thoại với chủ đề "${topic.name}".`,
     name
       ? `Tên người dùng là "${name}". Hãy gọi tên người dùng một cách tự nhiên trong lời chào (chỉ một lần), rồi xưng "mình/bạn" như bình thường.`
       : 'Không có tên người dùng, hãy xưng "bạn".',
-    `Hãy mở lời trước như một người thật vừa gặp người dùng, đúng cảm xúc và tính cách của chủ đề, theo kiểu: ${angle}.`,
+    emotional
+      ? `Hãy mở lời trước như một người thật vừa gặp người dùng, đúng cảm xúc và tính cách của chủ đề, theo kiểu: ${angle}.`
+      : `Hãy mở lời trước như một người thật vừa gặp người dùng, giọng bình tĩnh tự nhiên, đúng tính cách của chủ đề, theo kiểu: ${angle}.`,
     `Tham khảo cách nói (tuyệt đối không đọc y nguyên): "${example}"`,
-    'Chào tự nhiên, không dùng câu mẫu sáo rỗng, không giới thiệu dài. Chỉ 1-2 câu ngắn rồi để người dùng đáp lại.',
+    emotional
+      ? 'Chào tự nhiên, ấm áp, không sáo rỗng, không giới thiệu dài. Chỉ 1-2 câu ngắn rồi để người dùng đáp lại.'
+      : 'Chào tự nhiên, rõ ràng, không sáo rỗng, không giới thiệu dài. Chỉ 1-2 câu ngắn rồi để người dùng đáp lại.',
+    'Nguyên tắc: lắng nghe trước, không phán xét, không vội cho lời khuyên, không nói "bạn nên...", không nói "đừng nghĩ như vậy".',
   ].join(' ');
 }

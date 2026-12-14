@@ -68,6 +68,20 @@ export default function AgentConsoleScreen() {
     );
   }
 
+  if (user.agentStatus === 'pending' || user.agentStatus === 'suspended') {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <View style={styles.center}>
+          <Text style={styles.noAccess}>
+            {user.agentStatus === 'pending'
+              ? 'T?i kho?n agent ?ang ch? duy?t/x?c minh. Vui l?ng ho?n t?t ??o t?o tr??c khi nh?n cu?c g?i.'
+              : 'T?i kho?n agent ?ang b? t?m kho?. Vui l?ng li?n h? qu?n tr? vi?n.'}
+          </Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { httpsCallable } from 'firebase/functions';
+import { createAudioPlayer } from 'expo-audio';
 import { AiAudioPlayer } from '../lib/aiAudioPlayer';
 import { GeminiLiveClient } from '../lib/geminiLive';
 import { startAiAudioSession, stopAiAudioSession } from '../lib/audioSession';
@@ -12,12 +13,15 @@ import {
   DEFAULT_AI_VOICE,
   AI_LANGUAGE_CODE,
   AI_SPEAKING_STYLE,
+  AI_NEUTRAL_SPEAKING_STYLE,
   DEV_GEMINI_API_KEY,
   HAS_DEV_GEMINI_KEY,
   HAS_AI_BACKEND,
 } from '../lib/config';
 import { firebaseReady, functions } from '../lib/firebase';
-import type { VoiceProfile } from '../data/voices';
+import { loadUserMemory, memoryToPrompt } from '../lib/memoryService';
+import { getNoSaveTranscript } from '../lib/privacySettings';
+import { voiceSampleSource, type VoiceProfile } from '../data/voices';
 import { buildGreetingPrompt, pickGreeting } from '../data/greetings';
 import type { Topic, UserProfile } from '../types';
 
@@ -28,6 +32,8 @@ interface UseAiCallParams {
   user: UserProfile | null; // null = guest
   /** Giọng đã chọn cho phiên gọi này (mặc định theo chủ đề). */
   voiceProfile?: VoiceProfile | null;
+  /** Bật giọng truyền cảm (mặc định true). */
+  emotionVoiceEnabled?: boolean;
 }
 
 /** Hội thoại mô phỏng khi chạy chế độ demo (chưa cấu hình backend). */
@@ -46,7 +52,7 @@ const MOCK_AI_LINES = [
  * - Transcript realtime, giới hạn guest (client + server)
  * - Khi chưa cấu hình Firebase: chạy phiên demo mô phỏng để thử UI
  */
-export function useAiCall({ topic, user, voiceProfile }: UseAiCallParams) {
+export function useAiCall({ topic, user, voiceProfile, emotionVoiceEnabled = true }: UseAiCallParams) {
   const [phase, setPhase] = useState<AiCallPhase>('idle');
   const [error, setError] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
@@ -66,12 +72,14 @@ export function useAiCall({ topic, user, voiceProfile }: UseAiCallParams) {
   const guestRecordedRef = useRef(false);
   /** Đánh dấu AI vừa kết thúc lượt để transcript kế tiếp mở bong bóng mới. */
   const aiTurnClosedRef = useRef(false);
+  const noSaveRef = useRef(false);
   const startRef = useRef<((resume?: boolean) => Promise<void>) | null>(null);
   const phaseRef = useRef<AiCallPhase>('idle');
   const mockTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   /** Đã gửi prompt mở lời trong phiên này chưa (tránh chào lặp khi reconnect). */
   const greetedRef = useRef(false);
   const greetingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const openingPlayerRef = useRef<ReturnType<typeof createAudioPlayer> | null>(null);
 
   const demoMode = !firebaseReady && !HAS_DEV_GEMINI_KEY;
   // Dev live: chưa có Firebase nhưng có EXPO_PUBLIC_GEMINI_API_KEY → gọi thẳng Gemini.
@@ -99,7 +107,7 @@ export function useAiCall({ topic, user, voiceProfile }: UseAiCallParams) {
   const flushTranscript = useCallback(async () => {
     const buf = transcriptBufferRef.current;
     const cid = callIdRef.current;
-    if (!cid || !firebaseReady) return;
+    if (!cid || !firebaseReady || noSaveRef.current) return;
     if (!buf.client && !buf.ai) return;
     const lines: { from: 'client' | 'ai'; text: string; at: number }[] = [];
     if (buf.client) lines.push({ from: 'client', text: buf.client, at: Date.now() });
@@ -137,6 +145,16 @@ export function useAiCall({ topic, user, voiceProfile }: UseAiCallParams) {
   const teardown = useCallback(() => {
     clearMockTimers();
     stopGreeting();
+    const opening = openingPlayerRef.current;
+    openingPlayerRef.current = null;
+    if (opening) {
+      try {
+        opening.pause();
+        opening.remove();
+      } catch {
+        // ignore
+      }
+    }
     stopMic();
     clientRef.current?.close();
     clientRef.current = null;
@@ -187,6 +205,7 @@ export function useAiCall({ topic, user, voiceProfile }: UseAiCallParams) {
       aiTurnClosedRef.current = false;
       greetedRef.current = false;
       setGreeting(false);
+      noSaveRef.current = await getNoSaveTranscript().catch(() => false);
     }
     setPhase('connecting');
     if (!resume) setTranscripts([]);
@@ -215,6 +234,55 @@ export function useAiCall({ topic, user, voiceProfile }: UseAiCallParams) {
 
     // Bật audio session dùng chung cho thu mic + phát giọng AI (AEC, loa ngoài).
     await startAiAudioSession();
+
+    // Phát mẫu giọng local (chất lượng y như file mẫu) làm câu mở đầu.
+    // Chỉ ở phiên mới (không phải reconnect) và khi có mẫu.
+    let localGreetingPlayed = false;
+    if (!resume) {
+      const sample = voiceSampleSource(voiceProfile?.id);
+      if (sample) {
+        try {
+          const opening = createAudioPlayer(sample);
+          openingPlayerRef.current = opening as any;
+          opening.play();
+          localGreetingPlayed = true;
+          // Chờ mẫu phát xong (tối đa 6s) rồi dọn player.
+          await new Promise<void>((resolve) => {
+            const done = () => {
+              openingPlayerRef.current = null;
+              try {
+                opening.remove();
+              } catch {
+                // ignore
+              }
+              resolve();
+            };
+            const timeout = setTimeout(done, 6000);
+            try {
+              const sub = (opening as any).addListener?.('playbackStatusUpdate', (status: any) => {
+                if (status?.didJustFinish || (status?.isLoaded && !status?.playing && (status?.currentTime ?? 0) > 0)) {
+                  clearTimeout(timeout);
+                  try {
+                    sub?.remove?.();
+                  } catch {
+                    // ignore
+                  }
+                  done();
+                }
+              });
+            } catch {
+              // dùng timeout
+            }
+          });
+        } catch (e) {
+          console.warn('[useAiCall] không phát được mẫu mở đầu:', e);
+          localGreetingPlayed = false;
+        }
+      }
+    }
+
+    // Nếu người dùng đã kết thúc trong lúc phát mẫu mở đầu thì dừng.
+    if (phaseRef.current === 'ended' || phaseRef.current === 'idle') return;
 
     // ---- Token: dev-live dùng API key trực tiếp, production xin ephemeral token ----
     let token = '';
@@ -290,12 +358,23 @@ export function useAiCall({ topic, user, voiceProfile }: UseAiCallParams) {
     const player = new AiAudioPlayer(setAiSpeaking);
     playerRef.current = player;
 
-    const speakingStyle = topic.aiSpeakingStyle?.trim() || AI_SPEAKING_STYLE;
+    const speakingStyle = emotionVoiceEnabled
+      ? (topic.aiSpeakingStyle?.trim() || AI_SPEAKING_STYLE)
+      : AI_NEUTRAL_SPEAKING_STYLE;
+    let memoryPrompt = '';
+    if (user?.uid && firebaseReady) {
+      try {
+        const memory = await loadUserMemory(user.uid);
+        memoryPrompt = memoryToPrompt(memory);
+      } catch {
+        // ignore memory load errors
+      }
+    }
     const client = new GeminiLiveClient(
       {
         token: devLive ? '' : token,
         apiKey: devLive ? token : undefined,
-        systemInstruction: `${topic.aiPersona}\n\n${speakingStyle}`,
+        systemInstruction: `${topic.aiPersona}\n\n${speakingStyle}${memoryPrompt}`,
         voiceName: voiceProfile?.geminiVoiceName || topic.aiVoice || DEFAULT_AI_VOICE,
         languageCode: AI_LANGUAGE_CODE,
         events: {
@@ -304,13 +383,20 @@ export function useAiCall({ topic, user, voiceProfile }: UseAiCallParams) {
             // AI chủ động mở lời hỏi thăm trước — chỉ gửi một lần mỗi phiên.
             if (!greetedRef.current) {
               greetedRef.current = true;
-              setGreeting(true);
-              if (greetingTimerRef.current) clearTimeout(greetingTimerRef.current);
-              greetingTimerRef.current = setTimeout(() => {
-                greetingTimerRef.current = null;
-                setGreeting(false);
-              }, 15000);
-              clientRef.current?.sendUserText(buildGreetingPrompt(topic, user?.displayName));
+              if (localGreetingPlayed) {
+                // Đã phát câu chào bằng mẫu local (chất lượng mẫu) -> không để Gemini chào lại.
+                stopGreeting();
+              } else {
+                setGreeting(true);
+                if (greetingTimerRef.current) clearTimeout(greetingTimerRef.current);
+                greetingTimerRef.current = setTimeout(() => {
+                  greetingTimerRef.current = null;
+                  setGreeting(false);
+                }, 15000);
+                clientRef.current?.sendUserText(
+                  buildGreetingPrompt(topic, user?.displayName, { emotional: emotionVoiceEnabled }),
+                );
+              }
             }
             startMic().then((ok) => {
               if (!ok) {
@@ -377,7 +463,7 @@ export function useAiCall({ topic, user, voiceProfile }: UseAiCallParams) {
     );
     clientRef.current = client;
     client.connect();
-  }, [guest, demoMode, devLive, topic, user, voiceProfile, runMockSession, startMic, teardown, stopGreeting]);
+  }, [guest, demoMode, devLive, topic, user, voiceProfile, emotionVoiceEnabled, runMockSession, startMic, teardown, stopGreeting]);
 
   useEffect(() => {
     startRef.current = start;

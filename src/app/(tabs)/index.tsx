@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import {
   Animated,
@@ -6,6 +7,7 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
   useAnimatedValue,
@@ -18,7 +20,8 @@ import { CallModeCards, type CallMode } from '@/components/CallModeCards';
 import { GroupCallPanel } from '@/components/GroupCallPanel';
 import { VoicePicker } from '@/components/VoicePicker';
 import { useVoicePreference } from '@/hooks/useVoicePreference';
-import { AUTO_VOICE, getVoiceProfile } from '@/data/voices';
+import { useEmotionVoicePreference } from '@/hooks/useEmotionVoicePreference';
+import { AUTO_VOICE, getVoiceProfile, resolveVoiceProfile } from '@/data/voices';
 import type { Topic } from '@/types';
 
 /** Fade nhẹ khi đổi giữa Call Cá nhân và Call Nhóm. */
@@ -42,12 +45,14 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [mode, setMode] = useState<CallMode>('personal');
   const [voicePickerOpen, setVoicePickerOpen] = useState(false);
+  const [todayCount, setTodayCount] = useState(0);
   const voiceScope = user?.uid ?? (deviceId || undefined);
   const { preference, setPreference } = useVoicePreference(voiceScope);
+  const { emotionVoiceEnabled, setEmotionVoiceEnabled } = useEmotionVoicePreference(voiceScope);
   const selectedVoice = getVoiceProfile(preference);
   const voiceLabel =
     preference === AUTO_VOICE || !selectedVoice
-      ? 'Ngẫu nhiên nam/nữ · mỗi phiên một giọng hợp chủ đề'
+      ? 'Tự động · đúng giọng mặc định của từng chủ đề'
       : `${selectedVoice.name} · ${selectedVoice.pitchLabel}`;
 
   const groups = useMemo(() => {
@@ -60,6 +65,15 @@ export default function HomeScreen() {
     return Array.from(map.entries());
   }, [topics]);
 
+  const suggestion = useMemo(() => {
+    const hour = new Date().getHours();
+    const pick = (id: string) => topics.find((t) => t.id === id) ?? null;
+    if (hour >= 22 || hour < 5) return { label: 'Đêm muộn rồi, bạn có muốn tâm sự nhẹ nhàng?', topic: pick('buon') ?? pick('tinh-yeu') ?? topics[0] ?? null };
+    if (hour < 10) return { label: 'Bắt đầu ngày mới với một cuộc trò chuyện tích cực?', topic: pick('vui') ?? topics[0] ?? null };
+    if (hour < 17) return { label: 'Giữa ngày, bạn muốn chia sẻ về công việc hay học tập?', topic: pick('nghe-nghiep') ?? pick('hoc-tap') ?? topics[0] ?? null };
+    return { label: 'Buổi tối, muốn thư giãn hay tâm sự một chút?', topic: pick('gia-dinh') ?? pick('tinh-yeu') ?? topics[0] ?? null };
+  }, [topics]);
+
   const onRefresh = async () => {
     setRefreshing(true);
     refreshUser();
@@ -67,7 +81,16 @@ export default function HomeScreen() {
     setRefreshing(false);
   };
 
+  useEffect(() => {
+    const key = `trochuyen.dailyCalls.${new Date().toISOString().slice(0,10)}`;
+    AsyncStorage.getItem(key).then((v) => setTodayCount(Number(v || 0))).catch(() => {});
+  }, []);
+
   const openTopic = (topic: Topic) => {
+    const key = `trochuyen.dailyCalls.${new Date().toISOString().slice(0,10)}`;
+    const next = todayCount + 1;
+    setTodayCount(next);
+    AsyncStorage.setItem(key, String(next)).catch(() => {});
     router.push(`/call/${topic.id}`);
   };
 
@@ -123,6 +146,25 @@ export default function HomeScreen() {
         </View>
 
         {/* Chọn chế độ gọi */}
+        {todayCount >= 2 && (
+          <View style={styles.careCard}>
+            <Text style={styles.careText}>H?m nay b?n ?? tr? chuy?n {todayCount} l?n, h?y ngh? ng?i m?t ch?t nh? ??</Text>
+          </View>
+        )}
+
+        <Pressable style={styles.silentCard} onPress={() => router.push('/silent-companion' as never)}>
+          <Text style={styles.suggestionKicker}>??ng h?nh th?m</Text>
+          <Text style={styles.suggestionText}>Kh?ng c?n n?i g? ? ch? c?n ? ??y m?t ch?t ??</Text>
+        </Pressable>
+
+        {mode === 'personal' && suggestion.topic && (
+          <Pressable style={styles.suggestionCard} onPress={() => openTopic(suggestion.topic!)}>
+            <Text style={styles.suggestionKicker}>Gợi ý cho bạn</Text>
+            <Text style={styles.suggestionText}>{suggestion.label}</Text>
+            <Text style={styles.suggestionTopic}>{suggestion.topic.emoji} {suggestion.topic.name} →</Text>
+          </Pressable>
+        )}
+
         <CallModeCards mode={mode} onChange={setMode} />
 
         {mode === 'personal' ? (
@@ -167,6 +209,26 @@ export default function HomeScreen() {
               <Text style={styles.voiceCta}>Đổi ›</Text>
             </Pressable>
 
+            <View style={styles.voiceCard}>
+              <View style={styles.voiceIcon}>
+                <Text style={styles.voiceEmoji}>💫</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.voiceTitle}>Giọng cảm xúc</Text>
+                <Text style={styles.voiceDesc}>
+                  {emotionVoiceEnabled ? 'Truyền cảm, nhấn nhá tự nhiên' : 'Bình tĩnh, đều và trung tính hơn'}
+                </Text>
+              </View>
+              <Switch
+                value={emotionVoiceEnabled}
+                onValueChange={setEmotionVoiceEnabled}
+                trackColor={{ false: Colors.border, true: Colors.accent + '88' }}
+                thumbColor={emotionVoiceEnabled ? Colors.accent : Colors.textMuted}
+                accessibilityLabel="Bật giọng cảm xúc"
+                accessibilityRole="switch"
+              />
+            </View>
+
             {loading && topics.length === 0 && (
               <Text style={styles.empty}>Đang tải chủ đề...</Text>
             )}
@@ -210,6 +272,10 @@ export default function HomeScreen() {
       <VoicePicker
         visible={voicePickerOpen}
         selected={preference}
+        topicName={suggestion.topic?.name}
+        defaultPreviewVoiceId={
+          suggestion.topic ? resolveVoiceProfile(suggestion.topic, AUTO_VOICE).id : undefined
+        }
         onSelect={(value) => {
           setPreference(value);
           setVoicePickerOpen(false);
@@ -330,4 +396,11 @@ const styles = StyleSheet.create({
   },
   topicDesc: { color: Colors.textMuted, fontSize: 12, marginTop: 4, lineHeight: 16 },
   empty: { color: Colors.textMuted, textAlign: 'center', marginTop: Spacing.xl },
+  suggestionCard: { backgroundColor: Colors.surface, borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.accent + '44', padding: Spacing.md, marginBottom: Spacing.md },
+  suggestionKicker: { color: Colors.accent, fontSize: 11, fontWeight: '800', textTransform: 'uppercase', marginBottom: 4 },
+  suggestionText: { color: Colors.text, fontSize: 14, fontWeight: '700', lineHeight: 20 },
+  suggestionTopic: { color: Colors.textSecondary, fontSize: 13, marginTop: 6 },
+  careCard: { backgroundColor: Colors.primary + '18', borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.primary + '44', padding: Spacing.md, marginBottom: Spacing.md },
+  careText: { color: Colors.text, fontSize: 13, lineHeight: 19 },
+  silentCard: { backgroundColor: Colors.surface, borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.border, padding: Spacing.md, marginBottom: Spacing.md },
 });

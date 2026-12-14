@@ -33,6 +33,10 @@ export default function RootLayout() {
           <Stack.Screen name="choose-agent" />
           <Stack.Screen name="(agent)" options={{ animation: 'fade' }} />
           <Stack.Screen name="history" />
+          <Stack.Screen name="saved-quotes" />
+          <Stack.Screen name="silent-companion" />
+          <Stack.Screen name="admin-dashboard" />
+          <Stack.Screen name="safe-screen" options={{ animation: 'fade' }} />
           <Stack.Screen name="profile" />
           <Stack.Screen name="update" options={{ animation: 'slide_from_bottom' }} />
           <Stack.Screen name="auth/login" options={{ animation: 'slide_from_bottom' }} />

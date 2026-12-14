@@ -11,4 +11,10 @@ export const VOICE_SAMPLE_SOURCES: Record<string, AudioSource> = {
   'nu-tu-van': require('../../assets/voices/nu-tu-van.mp3'),
   'nu-am': require('../../assets/voices/nu-am.mp3'),
   'nu-cao': require('../../assets/voices/nu-cao.mp3'),
+  'nam-tro-ly': require('../../assets/voices/nam-tro-ly.mp3'),
+  'nam-podcast': require('../../assets/voices/nam-podcast.mp3'),
+  'nu-diu-nhe': require('../../assets/voices/nu-diu-nhe.mp3'),
+  'nu-ho-tro': require('../../assets/voices/nu-ho-tro.mp3'),
+  'nu-tuoi-sang': require('../../assets/voices/nu-tuoi-sang.mp3'),
+  'nu-chuyen-gia': require('../../assets/voices/nu-chuyen-gia.mp3'),
 };

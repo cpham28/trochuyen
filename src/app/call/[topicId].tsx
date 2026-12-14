@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
+  Alert,
   Animated,
   Easing,
+  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -17,9 +19,15 @@ import * as Haptics from 'expo-haptics';
 import { useAppData } from '@/hooks/useAppData';
 import { useAiCall, type AiCallPhase } from '@/hooks/useAiCall';
 import { useVoicePreference } from '@/hooks/useVoicePreference';
+import { useEmotionVoicePreference } from '@/hooks/useEmotionVoicePreference';
 import { Colors, Spacing, Radius, formatDuration } from '@/constants/theme';
 import { GUEST_CALL_LIMIT_MINUTES } from '@/lib/config';
 import { AUTO_VOICE, pickSessionVoice, resolveVoiceProfile } from '@/data/voices';
+import { createCallReport } from '@/lib/reportsService';
+import { QuickExitButton } from '@/components/QuickExitButton';
+import { saveMoodLog } from '@/lib/moodService';
+import { saveQuote } from '@/lib/savedQuotesService';
+import { CRISIS_HOTLINES, SAFETY_DISCLAIMER, detectSafetyIssue, recentTranscriptSnapshot } from '@/lib/safety';
 import type { Topic } from '@/types';
 
 /** Vòng tròn sóng audio khi AI đang nói. */
@@ -86,6 +94,7 @@ export default function AiCallScreen() {
   const topic = topics.find((t) => t.id === topicId);
   const voiceScope = user?.uid ?? (deviceId || undefined);
   const { preference: voicePreference, ready: voiceReady } = useVoicePreference(voiceScope);
+  const { emotionVoiceEnabled, ready: emotionReady } = useEmotionVoicePreference(voiceScope);
   // Chọn giọng một lần cho cả phiên: chờ đọc xong preference rồi mới random.
   // Ở chế độ tự động, mỗi cuộc gọi có thể mở lời bằng nam hoặc nữ.
   const voiceProfile = useMemo(
@@ -98,19 +107,24 @@ export default function AiCallScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [topic?.id, voicePreference, voiceReady],
   );
-  const aiCall = useAiCall({ topic: topic as Topic, user, voiceProfile });
+  const aiCall = useAiCall({ topic: topic as Topic, user, voiceProfile, emotionVoiceEnabled });
   const [showTranscript, setShowTranscript] = useState(false);
   const [showTimeWarning, setShowTimeWarning] = useState(false);
+  const [showReport, setShowReport] = useState(false);
+  const [showMood, setShowMood] = useState(false);
+  const [moodSaved, setMoodSaved] = useState(false);
+  const [crisis, setCrisis] = useState<{ reason: string } | null>(null);
+  const crisisSeenRef = useRef<string | null>(null);
   const warnedRef = useRef(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
 
-  // Tự bắt đầu cuộc gọi khi vào màn hình (chờ đọc xong lựa chọn giọng)
+  // Tự bắt đầu cuộc gọi khi vào màn hình (chờ đọc xong lựa chọn giọng/cảm xúc)
   useEffect(() => {
-    if (topic && voiceReady && aiCall.phase === 'idle') {
+    if (topic && voiceReady && emotionReady && aiCall.phase === 'idle') {
       aiCall.start();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [topic?.id, voiceReady]);
+  }, [topic?.id, voiceReady, emotionReady]);
 
   // Hết giờ guest: trạng thái suy xuất từ elapsedSec (không setState trong effect)
   const guestLimitSec = GUEST_CALL_LIMIT_MINUTES * 60;
@@ -138,6 +152,67 @@ export default function AiCallScreen() {
     }
   }, [aiCall.elapsedSec, aiCall.phase, user, guestLimitSec]);
 
+  useEffect(() => {
+    const last = aiCall.transcripts[aiCall.transcripts.length - 1];
+    if (!last?.text) return;
+    const finding = detectSafetyIssue(last.text);
+    if (finding?.kind === 'crisis') {
+      const key = `${finding.reason}:${finding.matchedText ?? ''}`;
+      if (crisisSeenRef.current !== key) {
+        crisisSeenRef.current = key;
+        setCrisis({ reason: finding.reason });
+      }
+    }
+  }, [aiCall.transcripts]);
+
+  const submitReport = async (reason: string) => {
+    setShowReport(false);
+    if (!topic) return;
+    try {
+      await createCallReport({
+        callId: aiCall.callId ?? `local-${topic?.id ?? 'unknown'}`,
+        callType: 'ai',
+        reporterUid: user?.uid ?? null,
+        reporterDeviceId: deviceId || null,
+        topicId: topic.id,
+        reason,
+        transcriptSnapshot: recentTranscriptSnapshot(aiCall.transcripts as any),
+        elapsedSec: aiCall.elapsedSec,
+      });
+      Alert.alert('Đã gửi báo cáo', 'Cảm ơn bạn. Đội ngũ sẽ xem xét báo cáo này.');
+    } catch {
+      Alert.alert('Chưa gửi được', 'Không gửi được báo cáo lúc này. Vui lòng thử lại.');
+    }
+  };
+
+  const finishCall = async () => {
+    await aiCall.hangUp().catch(() => {});
+    if (!moodSaved) setShowMood(true);
+    else router.back();
+  };
+
+  const submitMood = async (mood: 'great' | 'okay' | 'sad' | 'anxious' | 'tired') => {
+    setMoodSaved(true);
+    setShowMood(false);
+    try {
+      await saveMoodLog({ uid: user?.uid ?? null, deviceId: deviceId || null, callId: aiCall.callId ?? null, topicId: topic?.id ?? null, mood });
+    } catch {}
+    router.back();
+  };
+
+  const onSaveQuote = async (t: { from: 'ai' | 'client'; text: string }) => {
+    if (!user?.uid) {
+      Alert.alert('Cần đăng nhập', 'Hãy đăng nhập để lưu câu nói hay.');
+      return;
+    }
+    try {
+      await saveQuote({ uid: user.uid, callId: aiCall.callId ?? null, topicId: topic?.id ?? null, from: t.from, text: t.text });
+      Alert.alert('Đã lưu', 'Đã lưu câu nói vào danh sách của bạn.');
+    } catch {
+      Alert.alert('Chưa lưu được', 'Vui lòng thử lại.');
+    }
+  };
+
   // Cuộn transcript theo
   useEffect(() => {
     scrollRef.current?.scrollToEnd({ animated: true });
@@ -163,7 +238,7 @@ export default function AiCallScreen() {
       <View style={styles.container}>
         {/* Header */}
         <View style={styles.header}>
-          <Pressable onPress={() => aiCall.hangUp().then(() => router.back())} hitSlop={12}>
+          <Pressable onPress={finishCall} hitSlop={12}>
             <Text style={styles.headerBack}>✕</Text>
           </Pressable>
           <View style={{ alignItems: 'center', flex: 1 }}>
@@ -182,13 +257,16 @@ export default function AiCallScreen() {
               {phase === 'ended' && 'Cuộc gọi đã kết thúc'}
             </Text>
           </View>
-          {!user && phase === 'connected' ? (
-            <Text style={[styles.timer, { color: aiRemainingColor(aiCall.elapsedSec, guestLimitSec) }]}>
-              {formatDuration(Math.max(0, guestLimitSec - aiCall.elapsedSec))}
-            </Text>
-          ) : (
-            <View style={{ width: 40 }} />
-          )}
+          <View style={styles.headerRight}>
+            {!user && phase === 'connected' ? (
+              <Text style={[styles.timer, { color: aiRemainingColor(aiCall.elapsedSec, guestLimitSec) }]}>
+                {formatDuration(Math.max(0, guestLimitSec - aiCall.elapsedSec))}
+              </Text>
+            ) : null}
+            <Pressable onPress={() => setShowReport(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Báo cáo">
+              <Text style={styles.reportFlag}>🚩</Text>
+            </Pressable>
+          </View>
         </View>
 
         {/* Thân: avatar + sóng */}
@@ -205,11 +283,13 @@ export default function AiCallScreen() {
           <Text style={styles.voiceLabel}>
             🎙️ {voiceProfile.gender === 'male' ? 'Nam' : 'Nữ'} · {voiceProfile.pitchLabel}
             {voicePreference === AUTO_VOICE ? ' · tự động theo chủ đề' : ''}
+            {emotionVoiceEnabled ? ' · truyền cảm' : ' · trung tính'}
           </Text>
           {aiCall.error && <Text style={styles.errorText}>{aiCall.error}</Text>}
           {aiCall.demoMode && (
             <Text style={styles.demoBadge}>Chế độ demo — chưa cấu hình AI</Text>
           )}
+          <Text style={styles.safetyNote}>{SAFETY_DISCLAIMER}</Text>
         </View>
 
         {/* Transcript thu gọn (3 dòng mới nhất) */}
@@ -249,7 +329,7 @@ export default function AiCallScreen() {
               </Pressable>
               <Pressable
                 style={[styles.ctrlBtn, styles.hangupBtn]}
-                onPress={() => aiCall.hangUp().then(() => router.back())}
+                onPress={finishCall}
                 accessibilityRole="button"
                 accessibilityLabel="Kết thúc cuộc gọi"
               >
@@ -294,8 +374,9 @@ export default function AiCallScreen() {
             <Text style={styles.modalTitle}>Nội dung cuộc trò chuyện</Text>
             <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ padding: Spacing.lg }}>
               {aiCall.transcripts.map((t, i) => (
-                <View
+                <Pressable
                   key={i}
+                  onLongPress={() => onSaveQuote(t)}
                   style={[
                     styles.transcriptRow,
                     t.from === 'ai' ? styles.transcriptRowAi : styles.transcriptRowClient,
@@ -310,7 +391,8 @@ export default function AiCallScreen() {
                   >
                     {t.text}
                   </Text>
-                </View>
+                  <Text style={styles.saveHint}>Nhấn giữ để lưu</Text>
+                </Pressable>
               ))}
             </ScrollView>
             <Pressable style={styles.modalClose} onPress={() => setShowTranscript(false)}>
@@ -360,6 +442,70 @@ export default function AiCallScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Modal nhật ký tâm trạng */}
+      <Modal visible={showMood} animationType="fade" transparent onRequestClose={() => { setShowMood(false); router.back(); }}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.limitModal}>
+            <Text style={styles.limitEmoji}>💭</Text>
+            <Text style={styles.limitTitle}>Sau cuộc trò chuyện, bạn thấy thế nào?</Text>
+            <Text style={styles.limitDesc}>Chọn một cảm xúc để lưu lại hành trình của bạn.</Text>
+            <View style={styles.moodRow}>
+              {[{m:'great',e:'😊',l:'Nhẹ nhõm'},{m:'okay',e:'🙂',l:'Ổn'},{m:'sad',e:'😢',l:'Buồn'},{m:'anxious',e:'😰',l:'Lo lắng'},{m:'tired',e:'😴',l:'Mệt'}].map((x)=> (
+                <Pressable key={x.m} style={styles.moodBtn} onPress={() => submitMood(x.m as any)}>
+                  <Text style={styles.moodEmoji}>{x.e}</Text>
+                  <Text style={styles.moodLabel}>{x.l}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Pressable style={{ marginTop: Spacing.md }} onPress={() => { setShowMood(false); router.back(); }}>
+              <Text style={styles.limitLater}>Bỏ qua</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal báo cáo */}
+      <Modal visible={showReport} animationType="fade" transparent onRequestClose={() => setShowReport(false)}>
+        <Pressable style={styles.modalOverlay} onPress={() => setShowReport(false)}>
+          <Pressable style={styles.limitModal} onPress={(e) => e.stopPropagation()}>
+            <Text style={styles.limitEmoji}>🚩</Text>
+            <Text style={styles.limitTitle}>Báo cáo cuộc gọi</Text>
+            <Text style={styles.limitDesc}>Chọn lý do để chúng tôi xem xét nhanh hơn.</Text>
+            {['Nội dung không an toàn', 'Quấy rối / lừa đảo', 'AI phản hồi không phù hợp', 'Dấu hiệu nguy cấp cần hỗ trợ'].map((reason) => (
+              <Pressable key={reason} style={styles.reportReason} onPress={() => submitReport(reason)}>
+                <Text style={styles.reportReasonText}>{reason}</Text>
+              </Pressable>
+            ))}
+            <Pressable style={{ marginTop: Spacing.md }} onPress={() => setShowReport(false)}>
+              <Text style={styles.limitLater}>Đóng</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Banner nguy cấp */}
+      <Modal visible={!!crisis} animationType="fade" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={styles.limitModal}>
+            <Text style={styles.limitEmoji}>💛</Text>
+            <Text style={styles.limitTitle}>Bạn không đơn độc</Text>
+            <Text style={styles.limitDesc}>Nếu bạn đang cảm thấy nguy hiểm hoặc có ý muốn làm hại bản thân, hãy liên hệ hỗ trợ ngay. Bạn có thể nói chuyện với người thật hoặc gọi đường dây hỗ trợ.</Text>
+            {CRISIS_HOTLINES.map((h) => (
+              <Pressable key={h.phone} style={styles.reportReason} onPress={() => Linking.openURL(`tel:${h.phone}`).catch(() => {})}>
+                <Text style={styles.reportReasonText}>{h.label}: {h.phone}</Text>
+                <Text style={styles.reportReasonSub}>{h.note}</Text>
+              </Pressable>
+            ))}
+            <Pressable style={[styles.limitCta, { marginTop: Spacing.sm }]} onPress={() => { setCrisis(null); router.push('/choose-agent'); }}>
+              <Text style={styles.limitCtaText}>Gặp người hỗ trợ</Text>
+            </Pressable>
+            <Pressable style={{ marginTop: Spacing.md }} onPress={() => setCrisis(null)}>
+              <Text style={styles.limitLater}>Mình ổn, tiếp tục</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -383,7 +529,9 @@ const styles = StyleSheet.create({
   headerBack: { color: Colors.textSecondary, fontSize: 20, width: 40 },
   headerTitle: { color: Colors.text, fontSize: 16, fontWeight: '800' },
   headerStatus: { color: Colors.textMuted, fontSize: 11, marginTop: 2 },
-  timer: { fontSize: 13, fontWeight: '700', width: 40, textAlign: 'right' },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 56, justifyContent: 'flex-end' },
+  reportFlag: { fontSize: 18 },
+  timer: { fontSize: 13, fontWeight: '700', textAlign: 'right' },
   body: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   avatarWrap: {
     width: 150,
@@ -541,4 +689,13 @@ const styles = StyleSheet.create({
   },
   limitCtaText: { color: '#fff', fontWeight: '800', fontSize: 15 },
   limitLater: { color: Colors.textMuted, fontSize: 14 },
+  safetyNote: { color: Colors.textMuted, fontSize: 11, textAlign: 'center', paddingHorizontal: Spacing.xl, marginTop: Spacing.sm, lineHeight: 16 },
+  reportReason: { alignSelf: 'stretch', backgroundColor: Colors.surfaceLight, borderRadius: Radius.md, paddingVertical: 12, paddingHorizontal: 14, marginTop: Spacing.sm },
+  reportReasonText: { color: Colors.text, fontSize: 14, fontWeight: '700' },
+  reportReasonSub: { color: Colors.textSecondary, fontSize: 11, marginTop: 2 },
+  moodRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: Spacing.sm, marginTop: Spacing.sm },
+  moodBtn: { alignItems: 'center', width: 64, paddingVertical: 8, borderRadius: Radius.md, backgroundColor: Colors.surfaceLight },
+  moodEmoji: { fontSize: 24 },
+  moodLabel: { color: Colors.textSecondary, fontSize: 10, marginTop: 4, textAlign: 'center' },
+  saveHint: { color: Colors.textMuted, fontSize: 10, marginTop: 4 },
 });
